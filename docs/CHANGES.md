@@ -4,6 +4,20 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **MVR counts read Accio's text summary** (2026-12-04)
+
+Around November 23, Key stopped sending `<mvr_violation>` tags. The events moved into the `<text>` block under headings like `VIOLATIONS & CONVICTIONS (3)`. The violations table only counted the tags, so it said "No violations on record" while the Full DMV Record still listed them. The parser now reads that summary when the tag list for that category is empty. A heading of `0` or `n/a` stays empty. An old payload that still has the tags is left alone.
+
+| File | Change |
+|---|---|
+| `src/lib/accio-data-summary.ts` | Reads violations, accidents, and suspensions from the Accio summary. |
+| `src/lib/accio-xml-parser.ts` | Runs that read after the tag parse. |
+| `src/lib/accio-data-summary.test.ts` | A two-violation summary, an empty one, and a tag that still wins. |
+
+The PDF rebuilds from the raw XML, so the next open of an already-stored report shows the rows. The stored `violation_count` on orders received before this change stays at 0 until those rows are re-saved.
+
+---
+
 ## **The card explains who can see it** (2026-11-25)
 
 Four notices sat above the career card, and two of them were the same screening ask. The empty "no views yet" line and the find-me banner are gone. One employer request stays, inside the card. Findable, Hide me, and Share sit on the card. The guide now says why: carriers can find the card before you apply, Hide me means a company sees you only after you apply, and a share link still works after you hide.

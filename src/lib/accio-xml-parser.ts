@@ -3,6 +3,7 @@
  * Parses XML results from Accio webhooks into structured data
  */
 
+import { applyAccioDataSummary } from '@/lib/accio-data-summary'
 import {
   sanitizeSubjectGender,
   sanitizeSubjectPhone,
@@ -570,6 +571,9 @@ export function parseAccioMvrResult(xml: string): ParsedMvrResult {
         // NJ (and any fill that uses Accio's labeled summary instead of
         // `<mvr_license>` / `<mvr_violation>`) still has the facts in `<text>`.
         applyNarrativeMvrSummary(result, mvrTextBlock)
+        // After 2026-11-23 Accio dropped `<mvr_violation>` and lists the
+        // events in this text summary instead. Tags still win when present.
+        applyAccioDataSummary(result, mvrTextBlock)
 
         // Medical examiner info lives only in the text block.
         const examiner = extractMedicalExaminerFromText(mvrTextBlock)
