@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getStormUserIdFromRequest } from '@/lib/auth-session'
 import { getEmployerCompanyAccess } from '@/lib/employer-company-access'
 import { can, capabilityDeniedMessage } from '@/lib/employer-permissions'
-import { isDateOnly } from '@/lib/employer-file-retention'
+import { defaultRetainUntil, isDateOnly } from '@/lib/employer-file-retention'
 import { loadDriverRetention, writeFileAudit } from '@/lib/employer-driver-file-store'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 
@@ -46,6 +46,12 @@ export async function PATCH(
     }
 
     const previous = await loadDriverRetention(supabase, access.companyId, userId)
+    const { data: existingPrompt } = await supabase
+      .from('employer_driver_retention')
+      .select('disposal_prompted_until')
+      .eq('company_id', access.companyId)
+      .eq('candidate_user_id', userId)
+      .maybeSingle()
 
     let endedAt: string | null = null
     let retainUntil: string | null = null
@@ -63,6 +69,13 @@ export async function PATCH(
       }
     }
 
+    const nextRetainDay = endedAt ? (retainUntil ?? defaultRetainUntil(endedAt)) : null
+    const alreadyPrompted = existingPrompt?.disposal_prompted_until
+      ? String(existingPrompt.disposal_prompted_until).slice(0, 10)
+      : null
+    // Same keep-through day keeps the "already asked" marker. A new day can ask again.
+    const disposalPromptedUntil = nextRetainDay && alreadyPrompted === nextRetainDay ? nextRetainDay : null
+
     const { error } = await supabase.from('employer_driver_retention').upsert(
       {
         company_id: access.companyId,
@@ -70,6 +83,7 @@ export async function PATCH(
         employment_status: body.employmentStatus,
         ended_at: endedAt,
         retain_until: retainUntil,
+        disposal_prompted_until: disposalPromptedUntil,
         updated_at: new Date().toISOString(),
         updated_by: actorId,
       },

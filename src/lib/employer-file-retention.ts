@@ -104,6 +104,19 @@ export function notifyDriverFilesChanged(): void {
   window.dispatchEvent(new Event(DRIVER_FILES_CHANGED))
 }
 
+/**
+ * The daily job asks once per retain-until date, and only when files are still
+ * there. Saving a later date clears the marker, so the new date can ask again.
+ */
+export function shouldPromptDisposal(
+  view: RetentionView,
+  promptedUntil: string | null,
+  fileCount: number,
+): boolean {
+  if (!view.suggestDispose || !view.retainUntil || fileCount < 1) return false
+  return promptedUntil?.slice(0, 10) !== view.retainUntil
+}
+
 export const DISPOSITION_LABEL: Record<FileDisposition, string> = {
   active: 'Active',
   retain: 'Retain',

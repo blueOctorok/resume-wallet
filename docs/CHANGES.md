@@ -4,6 +4,23 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **A daily ask when driver files pass three years** (2026-12-04)
+
+The status board only asks if someone opens it. A daily job now looks for inactive drivers whose retain-until date has passed and who still have company files, then emails and notifies the people who can manage candidates. It asks once for that retain-until date. Saving a later date lets it ask again. It does not delete files.
+
+| File | Change |
+|---|---|
+| `supabase/migrations/131_employer_driver_file_retention.sql` | Remembers the retain-until day already asked about. |
+| `src/lib/employer-file-retention.ts` | `shouldPromptDisposal` — same clock as the badge, plus "have we already asked?" |
+| `src/lib/driver-file-retention-reminders.ts` | Finds due drivers and sends one note per company. |
+| `src/app/api/cron/driver-file-retention/route.ts` | Daily cron entry. |
+| `vercel.json` | Runs that job at 14:00 UTC. |
+| `src/lib/create-notification.ts` | `file_retention` notification type. |
+| `src/components/ui/NotificationBell.tsx` | Icon for that type. |
+| `src/app/api/employer/drivers/[userId]/retention/route.ts` | Keeps the "already asked" marker when the date does not change. |
+
+---
+
 ## **Employer files keep a three-year clock** (2026-12-04)
 
 49 CFR 391.51(c) says a carrier keeps the driver qualification file through employment and for three years after it ends. That is a minimum, so the app does not delete anything by itself. Each driver file can be marked active or inactive. Inactive starts at an employment end date. Retain-until defaults to that date plus three years, or someone can type a date. Past that date the file says it is ready to remove and asks. Removing writes a note, then deletes the files. The same files still open from a driver's card, and they also list under the status board.

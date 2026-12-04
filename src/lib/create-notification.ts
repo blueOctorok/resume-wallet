@@ -11,6 +11,7 @@ export type NotificationType =
   | 'consent_signed'
   | 'job_match'
   | 'resume_upkeep'
+  | 'file_retention'
   | 'system'
 
 export interface CreateNotificationParams {

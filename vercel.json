@@ -18,6 +18,10 @@
     {
       "path": "/api/cron/resume-upkeep",
       "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/driver-file-retention",
+      "schedule": "0 14 * * *"
     }
   ]
 }

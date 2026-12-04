@@ -2,7 +2,7 @@
 
 import { isDarkTheme } from '@/lib/theme-storage'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BriefcaseBusiness, UserCheck, ShieldCheck, Users, FileText, ClipboardCheck, MessageSquare, X, CheckCheck, Sparkles, CalendarClock } from 'lucide-react'
+import { Bell, BriefcaseBusiness, UserCheck, ShieldCheck, Users, FileText, ClipboardCheck, MessageSquare, X, CheckCheck, Sparkles, CalendarClock, FolderOpen } from 'lucide-react'
 import { useNotificationStore, type AppNotification } from '@/stores/notification-store'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useUIStore } from '@/stores'
@@ -33,6 +33,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   new_message:            <MessageSquare className='w-4 h-4' />,
   job_match:              <Sparkles className='w-4 h-4' />,
   resume_upkeep:          <FileText className='w-4 h-4' />,
+  file_retention:         <FolderOpen className='w-4 h-4' />,
 }
 
 const TYPE_COLOR: Record<string, string> = {
@@ -47,6 +48,7 @@ const TYPE_COLOR: Record<string, string> = {
   new_message:             'bg-blue-500/20 text-blue-400',
   job_match:               'bg-sky-500/20 text-sky-400',
   resume_upkeep:           'bg-retro-teal/20 text-retro-teal',
+  file_retention:          'bg-amber-500/20 text-amber-400',
 }
 
 function typeChipClass(type: string) {
