@@ -40,6 +40,7 @@ import Button from '@/components/ui/Button'
 import BlockCard from '@/components/ui/BlockCard'
 import { useEmployerBlocksStore } from '@/stores/employer-blocks-store'
 import DriverStatusBoard from '@/components/employer/drivers/DriverStatusBoard'
+import DriverFilesSection from '@/components/employer/drivers/DriverFilesSection'
 import PendingCompanyView from '@/components/employer/PendingCompanyView'
 
 /** Flip to true to show Activity snapshot, Job postings, and Hiring pipeline again. */
@@ -515,6 +516,7 @@ export default function EmployerHub({ sessionUserId, onNavigate }: EmployerHubPr
       {/* Driver status board — every driver, whose move it is; click opens the driver file.
           New outreach is a button on that board. */}
       <DriverStatusBoard sessionUserId={sessionUserId} />
+      <DriverFilesSection />
 
       {SHOW_HUB_OPS_SECTIONS && (
       <>

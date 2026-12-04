@@ -4,6 +4,24 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **Employer files keep a three-year clock** (2026-12-04)
+
+49 CFR 391.51(c) says a carrier keeps the driver qualification file through employment and for three years after it ends. That is a minimum, so the app does not delete anything by itself. Each driver file can be marked active or inactive. Inactive starts at an employment end date. Retain-until defaults to that date plus three years, or someone can type a date. Past that date the file says it is ready to remove and asks. Removing writes a note, then deletes the files. The same files still open from a driver's card, and they also list under the status board.
+
+| File | Change |
+|---|---|
+| `supabase/migrations/131_employer_driver_file_retention.sql` | Retention row per company and driver, plus an append-only audit log. |
+| `src/lib/employer-file-retention.ts` | Turns the end date into active, retain, or ready to remove. |
+| `src/lib/employer-driver-file-store.ts` | Loads retention and the company-wide file list. |
+| `src/app/api/employer/drivers/[userId]/retention/route.ts` | Saves active, inactive, and retain-until. |
+| `src/app/api/employer/drivers/[userId]/files/dispose/route.ts` | Deletes chosen files only after a note. |
+| `src/app/api/employer/driver-files/route.ts` | Lists every company file, grouped by driver. |
+| `src/components/employer/drivers/EmployerDriverFiles.tsx` | Badges, dates, timestamps, and the remove prompt on the driver card. |
+| `src/components/employer/drivers/DriverFilesSection.tsx` | The second list, under the status board. |
+| `src/components/EmployerHub.tsx` | Mounts that list under the board. |
+
+---
+
 ## **MVR counts read Accio's text summary** (2026-12-04)
 
 Around November 23, Key stopped sending `<mvr_violation>` tags. The events moved into the `<text>` block under headings like `VIOLATIONS & CONVICTIONS (3)`. The violations table only counted the tags, so it said "No violations on record" while the Full DMV Record still listed them. The parser now reads that summary when the tag list for that category is empty. A heading of `0` or `n/a` stays empty. An old payload that still has the tags is left alone.

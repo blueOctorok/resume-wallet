@@ -8,6 +8,7 @@ import {
   getSignedDocumentUrl,
 } from '@/lib/document-storage'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
+import { loadDriverRetention } from '@/lib/employer-driver-file-store'
 
 export const runtime = 'nodejs'
 
@@ -88,9 +89,11 @@ export async function GET(
       return NextResponse.json({ url })
     }
 
+    const retention = await loadDriverRetention(supabase, access.companyId, userId)
     return NextResponse.json({
       files: rows.map(toView),
       canManage: can(access.companyRole, 'manageCandidates'),
+      retention,
     })
   } catch (error) {
     console.error('[EMPLOYER DRIVER FILES] GET', error)
