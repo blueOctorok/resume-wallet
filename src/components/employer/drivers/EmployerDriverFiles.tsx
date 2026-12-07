@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileText, Loader2 } from 'lucide-react'
 import Button from '@/components/ui/Button'
-import Modal, { ModalHeader } from '@/components/ui/Modal'
 import { cn } from '@/lib/utils'
 import {
   formatStamp,
+  keepCountdown,
   notifyDriverFilesChanged,
   todayUtcDate,
-  type FileDisposition,
   type RetentionView,
 } from '@/lib/employer-file-retention'
 
@@ -30,6 +29,7 @@ const KIND_LABEL: Record<FileKind, string> = {
 }
 
 const EMPTY_RETENTION: RetentionView = {
+  onFile: false,
   employmentStatus: 'active',
   endedAt: null,
   retainUntil: null,
@@ -38,17 +38,27 @@ const EMPTY_RETENTION: RetentionView = {
   suggestDispose: false,
 }
 
-function StatusBadge({ disposition }: { disposition: FileDisposition }) {
-  const className =
-    disposition === 'active'
-      ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
-      : disposition === 'retain'
-        ? 'bg-amber-50 text-amber-900 ring-amber-200'
-        : 'bg-[#f15a2b]/10 text-[#173150] ring-[#f15a2b]/40'
+function DqFileSwitch({ on, disabled, onClick }: { on: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <span className={cn('rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1', className)}>
-      {disposition === 'active' ? 'Active' : 'Inactive'}
-    </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="DQ file on file"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50',
+        on ? 'bg-emerald-600' : 'bg-stone-300',
+      )}
+    >
+      <span
+        className={cn(
+          'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform',
+          on ? 'left-5' : 'left-0.5',
+        )}
+      />
+    </button>
   )
 }
 
@@ -67,8 +77,6 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
   const [editingStatus, setEditingStatus] = useState(false)
   const [endedAt, setEndedAt] = useState(todayUtcDate())
   const [retainUntil, setRetainUntil] = useState('')
-  const [disposeOpen, setDisposeOpen] = useState(false)
-  const [disposeNote, setDisposeNote] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
@@ -192,119 +200,102 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
     }
   }
 
-  const dispose = async () => {
-    setSaving(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/employer/drivers/${candidateUserId}/files/dispose`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          note: disposeNote,
-          fileIds: files.map((file) => file.id),
-        }),
-      })
-      const body = await res.json()
-      if (!res.ok) {
-        setError(body.error ?? 'Could not remove those files')
-        setSaving(false)
-        return
-      }
-      setFiles([])
-      setDisposeOpen(false)
-      setDisposeNote('')
-      setSaving(false)
-      notifyDriverFilesChanged()
-    } catch {
-      setError('Could not remove those files')
-      setSaving(false)
+  const employed = retention.onFile && retention.employmentStatus === 'active'
+  const left = retention.onFile && retention.employmentStatus === 'inactive'
+  const countdown = keepCountdown(retention.retainUntil)
+
+  const onSwitch = () => {
+    if (!canManage || saving) return
+    if (employed) {
+      setEndedAt(todayUtcDate())
+      setRetainUntil('')
+      setEditingStatus(true)
+      return
+    }
+    if (!retention.onFile) {
+      void saveStatus('active')
     }
   }
 
   return (
     <section>
-      <p className='mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-ironside'>
-        <FileText className='h-3 w-3' /> Files
-        {!loading && <StatusBadge disposition={retention.disposition} />}
-      </p>
-      <p className='mb-2 text-xs text-ironside'>
-        Only your company can see these. The driver cannot. Inactive files stay for three years after the end date, then you choose whether to remove them.
-      </p>
-
-      {!loading && (
-        <div className='mb-3 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-[#173150]'>
-          {retention.employmentStatus === 'active' ? (
-            <p>Active. No retention clock yet.</p>
-          ) : (
-            <p>
-              Inactive since {formatStamp(retention.endedAt)}. Retain until {formatStamp(retention.retainUntil)}
-              {retention.retainUntilIsManual ? ' (set by you)' : ' (end date plus 3 years)'}.
+      <div className='mb-4 rounded-xl border border-stone-200 bg-white px-3 py-3'>
+        <div className='flex items-start justify-between gap-3'>
+          <div>
+            <p className='text-[10px] font-semibold uppercase tracking-wide text-ironside'>DQ file</p>
+            <p className='mt-1 text-sm font-medium text-[#173150]'>
+              {employed ? 'On file' : left ? 'Left the company' : 'Not on file'}
             </p>
-          )}
-
-          {retention.suggestDispose && files.length > 0 && (
-            <p className='mt-2 font-medium'>
-              It has been over three years inactive. Remove these files?
-            </p>
-          )}
-
-          {canManage && (
-            <div className='mt-2 flex flex-wrap items-end gap-2'>
-              {retention.employmentStatus === 'active' && !editingStatus && (
-                <Button size='sm' variant='secondary' onClick={() => setEditingStatus(true)}>
-                  Mark inactive
-                </Button>
-              )}
-              {retention.employmentStatus === 'inactive' && !editingStatus && (
-                <>
-                  <Button size='sm' variant='secondary' disabled={saving} onClick={() => void saveStatus('active')}>
-                    Mark active
-                  </Button>
-                  <Button size='sm' variant='secondary' onClick={() => setEditingStatus(true)}>
-                    Edit dates
-                  </Button>
-                  {files.length > 0 && (
-                    <Button size='sm' variant='danger' onClick={() => setDisposeOpen(true)}>
-                      Remove files
-                    </Button>
-                  )}
-                </>
-              )}
-              {editingStatus && (
-                <>
-                  <label className='text-xs text-[#173150]'>
-                    Employment ended
-                    <input
-                      type='date'
-                      value={endedAt}
-                      onChange={(event) => setEndedAt(event.target.value)}
-                      className='mt-1 block rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm'
-                    />
-                  </label>
-                  <label className='text-xs text-[#173150]'>
-                    Retain until
-                    <input
-                      type='date'
-                      value={retainUntil}
-                      onChange={(event) => setRetainUntil(event.target.value)}
-                      className='mt-1 block rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm'
-                    />
-                  </label>
-                  <Button size='sm' isLoading={saving} onClick={() => void saveStatus('inactive')}>
-                    Save inactive
-                  </Button>
-                  <Button size='sm' variant='secondary' onClick={() => setEditingStatus(false)}>
-                    Cancel
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-          {editingStatus && (
-            <p className='mt-2 text-ironside'>Leave retain-until blank to use the end date plus three years.</p>
+          </div>
+          {canManage && !left && (
+            <DqFileSwitch on={employed} disabled={saving || loading || editingStatus} onClick={onSwitch} />
           )}
         </div>
-      )}
+
+        {!loading && employed && !editingStatus && (
+          <p className='mt-2 text-xs text-ironside'>
+            They work for your company. The DQ file stays. There is no countdown while they are employed.
+          </p>
+        )}
+        {!loading && !retention.onFile && (
+          <p className='mt-2 text-xs text-ironside'>
+            Turn this on when your company holds a DQ file for them because they work here.
+          </p>
+        )}
+        {!loading && left && (
+          <p className='mt-2 text-xs text-[#173150]'>
+            Left {formatStamp(retention.endedAt)}. This file must stay until {formatStamp(retention.retainUntil)}.
+            {countdown ? ` ${countdown}.` : ''}
+          </p>
+        )}
+
+        {canManage && editingStatus && (
+          <div className='mt-3 flex flex-wrap items-end gap-2'>
+            <label className='text-xs text-[#173150]'>
+              Left on
+              <input
+                type='date'
+                value={endedAt}
+                onChange={(event) => setEndedAt(event.target.value)}
+                className='mt-1 block rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm'
+              />
+            </label>
+            <Button size='sm' isLoading={saving} onClick={() => void saveStatus('inactive')}>
+              Start 3-year keep
+            </Button>
+            <Button size='sm' variant='secondary' onClick={() => setEditingStatus(false)}>
+              Cancel
+            </Button>
+          </div>
+        )}
+        {editingStatus && (
+          <p className='mt-2 text-xs text-ironside'>The keep runs until this date plus three years.</p>
+        )}
+
+        {canManage && left && !editingStatus && (
+          <div className='mt-2 flex flex-wrap gap-2'>
+            <Button size='sm' variant='secondary' disabled={saving} onClick={() => void saveStatus('active')}>
+              Still employed
+            </Button>
+            <Button
+              size='sm'
+              variant='secondary'
+              onClick={() => {
+                setEndedAt(retention.endedAt ? retention.endedAt.slice(0, 10) : todayUtcDate())
+                setRetainUntil('')
+                setEditingStatus(true)
+              }}
+            >
+              Change leave date
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <p className='mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-ironside'>
+        <FileText className='h-3 w-3' /> Papers
+      </p>
+      <p className='mb-2 text-xs text-ironside'>Optional copies your company attaches. The driver cannot see them.</p>
 
       {error && (
         <p className='mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800'>{error}</p>
@@ -378,36 +369,6 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
             </li>
           ))}
         </ul>
-      )}
-
-      {disposeOpen && (
-        <Modal onClose={() => setDisposeOpen(false)} zIndex={1100} paper>
-          <ModalHeader
-            paper
-            title='Remove these files'
-            subtitle='This writes a note and then deletes the files. It does not happen on its own.'
-            onClose={() => setDisposeOpen(false)}
-          />
-          <div className='space-y-3 p-4'>
-            <label className='block text-xs text-[#173150]'>
-              Why are you removing them?
-              <textarea
-                value={disposeNote}
-                onChange={(event) => setDisposeNote(event.target.value)}
-                rows={3}
-                className='mt-1 block w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm'
-              />
-            </label>
-            <div className='flex justify-end gap-2'>
-              <Button variant='secondary' size='sm' onClick={() => setDisposeOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant='danger' size='sm' isLoading={saving} disabled={!disposeNote.trim()} onClick={() => void dispose()}>
-                Remove {files.length} {files.length === 1 ? 'file' : 'files'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
       )}
     </section>
   )

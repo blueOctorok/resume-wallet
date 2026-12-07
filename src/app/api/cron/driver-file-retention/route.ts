@@ -19,8 +19,8 @@ function authorizeCron(request: NextRequest): NextResponse | null {
 }
 
 /**
- * Daily. Asks a company once when a driver's three-year keep has passed and
- * files are still attached. Does not delete anything.
+ * Daily. Tells a company once when a flagged DQ file has finished its
+ * three-year keep. Does not delete anything.
  */
 async function run(request: NextRequest) {
   const denied = authorizeCron(request)

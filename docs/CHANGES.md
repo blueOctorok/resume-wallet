@@ -4,6 +4,21 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **A DQ file is a flag, then a three-year countdown** (2026-12-07)
+
+The employer DQ file is the flag that this company holds a file because the person works there. A DOT application and an MVR on the checklist are not that flag. Turning the flag on means employed, and there is no clock. Turning it off asks for the day they left and starts a keep-until date three years later, with a countdown. The list under the status board shows flagged drivers, including ones with no uploaded paper. Uploads stay on the driver as optional papers.
+
+| File | Change |
+|---|---|
+| `src/lib/employer-file-retention.ts` | No row means no DQ file. A row means the flag is on. `keepCountdown` is the time left. |
+| `src/lib/employer-driver-file-store.ts` | The company list starts from the flag, not from uploads. |
+| `src/components/employer/drivers/EmployerDriverFiles.tsx` | Switch on the driver. Leave date starts the countdown. |
+| `src/components/employer/drivers/DriverFilesSection.tsx` | Employed and Left, with the countdown on each row. |
+| `src/components/employer/drivers/DriverFileModal.tsx` | The checklist is no longer titled DQ file. |
+| `src/lib/driver-file-retention-reminders.ts` | The daily note says the keep ended. It does not ask for a deletion. |
+
+---
+
 ## **A daily ask when driver files pass three years** (2026-12-04)
 
 The status board only asks if someone opens it. A daily job now looks for inactive drivers whose retain-until date has passed and who still have company files, then emails and notifies the people who can manage candidates. It asks once for that retain-until date. Saving a later date lets it ask again. It does not delete files.

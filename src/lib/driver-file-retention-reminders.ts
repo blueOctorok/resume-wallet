@@ -7,8 +7,8 @@ import { getAppBaseUrl } from '@/lib/app-url'
 import { isMessagingConfigured, sendEmail } from '@/lib/messaging'
 
 /**
- * Once a day, ask a company about drivers whose three-year keep has passed
- * and who still have files. One note per retain-until date. Nothing is deleted.
+ * Once a day, tell a company when a flagged DQ file has finished its
+ * three-year keep. One note per retain-until date. Nothing is deleted.
  */
 
 const COMPANY_LIMIT = 30
@@ -38,7 +38,7 @@ function escapeHtml(value: string): string {
 }
 
 function driverLine(driver: DueDriver): string {
-  return `${driver.name} has been inactive since ${formatStamp(driver.view.endedAt)}. The three-year keep ended ${formatStamp(driver.view.retainUntil)}.`
+  return `${driver.name} left on ${formatStamp(driver.view.endedAt)}. The DQ file had to stay through ${formatStamp(driver.view.retainUntil)}.`
 }
 
 export async function runDriverFileRetentionReminders(
@@ -63,25 +63,8 @@ export async function runDriverFileRetentionReminders(
   })
   if (inactive.length === 0) return empty
 
-  const candidateIds = [...new Set(inactive.map((item) => item.row.candidate_user_id))]
-  const { data: fileRows, error: fileError } = await supabase
-    .from('employer_driver_files')
-    .select('company_id, candidate_user_id')
-    .in('candidate_user_id', candidateIds)
-  if (fileError) throw fileError
-
-  const fileCounts = new Map<string, number>()
-  for (const file of (fileRows ?? []) as Array<{ company_id: string; candidate_user_id: string }>) {
-    const key = `${file.company_id}:${file.candidate_user_id}`
-    fileCounts.set(key, (fileCounts.get(key) ?? 0) + 1)
-  }
-
   const ready = inactive.filter((item) =>
-    shouldPromptDisposal(
-      item.view,
-      item.row.disposal_prompted_until,
-      fileCounts.get(`${item.row.company_id}:${item.row.candidate_user_id}`) ?? 0,
-    ),
+    shouldPromptDisposal(item.view, item.row.disposal_prompted_until),
   )
   if (ready.length === 0) return empty
 
@@ -154,8 +137,8 @@ export async function runDriverFileRetentionReminders(
     const shown = lines.slice(0, 5)
     const extra = lines.length - shown.length
     const summary = extra > 0 ? `${shown.join(' ')} And ${extra} more.` : shown.join(' ')
-    const title = 'Driver files are past the three-year keep'
-    const body = `${summary} Open driver files if you want to remove them.`
+    const title = 'A DQ file finished its three-year keep'
+    const body = `${summary} Nothing was removed.`
     const htmlLines = dueDrivers
       .slice(0, 5)
       .map((driver) => `<p style="margin:0 0 8px;">${escapeHtml(driverLine(driver))}</p>`)
@@ -181,11 +164,11 @@ export async function runDriverFileRetentionReminders(
         to: email,
         subject: title,
         html: buildEmail({
-          preheader: 'A driver file is past the three-year keep',
-          headerEyebrow: 'Driver files',
-          headerTitle: 'Past the three-year keep',
-          bodyHtml: `${htmlLines}${htmlExtra}<p style="margin:16px 0 0;">Nothing is removed until someone on your team confirms it.</p>`,
-          ctaLabel: 'Open driver files',
+          preheader: 'A DQ file finished its three-year keep',
+          headerEyebrow: 'DQ files',
+          headerTitle: 'The three-year keep has ended',
+          bodyHtml: `${htmlLines}${htmlExtra}<p style="margin:16px 0 0;">Nothing was removed.</p>`,
+          ctaLabel: 'Open DQ files',
           ctaUrl: hubUrl,
         }),
       })

@@ -74,49 +74,33 @@ export interface CompanyDriverFileGroup {
 }
 
 /**
- * Every driver this company has uploaded a file for, with the retention clock.
- * Drivers with no files are left off — there is nothing to open.
+ * Every driver this company has flagged as holding a DQ file.
+ * An upload is optional. The flag is the record.
  */
 export async function listCompanyDriverFiles(
   supabase: AdminClient,
   companyId: string,
 ): Promise<CompanyDriverFileGroup[]> {
-  const { data: fileRows, error } = await supabase
-    .from('employer_driver_files')
-    .select('id, candidate_user_id, kind, filename, note, created_at')
+  const { data: retentionRows, error } = await supabase
+    .from('employer_driver_retention')
+    .select('candidate_user_id, employment_status, ended_at, retain_until')
     .eq('company_id', companyId)
-    .order('created_at', { ascending: false })
 
   if (error) throw error
 
-  const files = (fileRows ?? []) as Array<{
-    id: string
-    candidate_user_id: string
-    kind: string
-    filename: string
-    note: string | null
-    created_at: string
-  }>
-
-  const userIds = [...new Set(files.map((file) => file.candidate_user_id))]
+  const rows = (retentionRows ?? []) as Array<RetentionDbRow & { candidate_user_id: string }>
+  const userIds = rows.map((row) => row.candidate_user_id)
   if (userIds.length === 0) return []
 
-  const [{ data: retentionRows }, { data: profiles }] = await Promise.all([
+  const [{ data: fileRows }, { data: profiles }] = await Promise.all([
     supabase
-      .from('employer_driver_retention')
-      .select('candidate_user_id, employment_status, ended_at, retain_until')
+      .from('employer_driver_files')
+      .select('id, candidate_user_id, kind, filename, note, created_at')
       .eq('company_id', companyId)
-      .in('candidate_user_id', userIds),
-    supabase
-      .from('user_profiles')
-      .select('user_id, first_name, last_name')
-      .in('user_id', userIds),
+      .in('candidate_user_id', userIds)
+      .order('created_at', { ascending: false }),
+    supabase.from('user_profiles').select('user_id, first_name, last_name').in('user_id', userIds),
   ])
-
-  const retentionByUser = new Map<string, RetentionDbRow>()
-  for (const row of (retentionRows ?? []) as Array<RetentionDbRow & { candidate_user_id: string }>) {
-    retentionByUser.set(row.candidate_user_id, row)
-  }
 
   const nameByUser = new Map<string, string>()
   for (const profile of (profiles ?? []) as Array<{ user_id: string; first_name: string | null; last_name: string | null }>) {
@@ -125,18 +109,24 @@ export async function listCompanyDriverFiles(
   }
 
   const grouped = new Map<string, CompanyDriverFileGroup>()
-  for (const file of files) {
-    let group = grouped.get(file.candidate_user_id)
-    if (!group) {
-      group = {
-        userId: file.candidate_user_id,
-        name: nameByUser.get(file.candidate_user_id) ?? 'Unknown driver',
-        retention: toView(retentionByUser.get(file.candidate_user_id) ?? null),
-        files: [],
-      }
-      grouped.set(file.candidate_user_id, group)
-    }
-    group.files.push({
+  for (const row of rows) {
+    grouped.set(row.candidate_user_id, {
+      userId: row.candidate_user_id,
+      name: nameByUser.get(row.candidate_user_id) ?? 'Unknown driver',
+      retention: toView(row),
+      files: [],
+    })
+  }
+
+  for (const file of (fileRows ?? []) as Array<{
+    id: string
+    candidate_user_id: string
+    kind: string
+    filename: string
+    note: string | null
+    created_at: string
+  }>) {
+    grouped.get(file.candidate_user_id)?.files.push({
       id: file.id,
       kind: file.kind,
       filename: file.filename,

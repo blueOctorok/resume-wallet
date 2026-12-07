@@ -1,11 +1,11 @@
 /**
  * 49 CFR 391.51(c): a carrier keeps the driver qualification file for the whole
- * employment, then for three years after it ends. That is a minimum. This
- * module only decides when to *suggest* removal. It never deletes a file.
+ * employment, then for three years after it ends. That is a minimum keep.
  *
- * Active drivers have no clock. Inactive drivers keep files until the end
- * date plus three years, unless someone typed a later (or earlier) retain-until
- * date. Past that date the status is "ready to dispose" and the UI asks.
+ * The flag is the DQ file: the company says this person works for them and a
+ * file is on them. There is no clock while the flag is on. Turning it off
+ * records the day they left and starts the three-year keep. This module never
+ * deletes a file.
  */
 
 export const DQ_FILE_RETAIN_YEARS = 3
@@ -21,12 +21,15 @@ export interface RetentionRow {
 }
 
 export interface RetentionView {
+  /** True once the company has said a DQ file is on this driver. */
+  onFile: boolean
   employmentStatus: EmploymentStatus
   endedAt: string | null
-  /** Calendar day the keep runs through. Null while the driver is active. */
+  /** Calendar day the keep runs through. Null while the driver is employed. */
   retainUntil: string | null
   retainUntilIsManual: boolean
   disposition: FileDisposition
+  /** The three-year keep has passed. Removal is allowed, never required. */
   suggestDispose: boolean
 }
 
@@ -51,8 +54,21 @@ export function defaultRetainUntil(endedAtIso: string): string {
 export function retentionView(row: RetentionRow | null, now = new Date()): RetentionView {
   const endedAt = row?.endedAt ?? null
   const override = row?.retainUntilOverride ?? null
-  if (row?.employmentStatus !== 'inactive' || !endedAt) {
+  if (!row) {
     return {
+      onFile: false,
+      employmentStatus: 'active',
+      endedAt: null,
+      retainUntil: null,
+      retainUntilIsManual: false,
+      disposition: 'active',
+      suggestDispose: false,
+    }
+  }
+
+  if (row.employmentStatus !== 'inactive' || !endedAt) {
+    return {
+      onFile: true,
       employmentStatus: 'active',
       endedAt: null,
       retainUntil: null,
@@ -66,6 +82,7 @@ export function retentionView(row: RetentionRow | null, now = new Date()): Reten
   const deadline = Date.parse(`${retainUntil}T23:59:59.999Z`)
   const ready = Number.isFinite(deadline) && now.getTime() > deadline
   return {
+    onFile: true,
     employmentStatus: 'inactive',
     endedAt,
     retainUntil,
@@ -73,6 +90,22 @@ export function retentionView(row: RetentionRow | null, now = new Date()): Reten
     disposition: ready ? 'ready_to_dispose' : 'retain',
     suggestDispose: ready,
   }
+}
+
+/** How long the three-year keep still has, from a calendar retain-until day. */
+export function keepCountdown(retainUntil: string | null, now = new Date()): string | null {
+  if (!retainUntil) return null
+  const end = Date.parse(`${retainUntil}T23:59:59.999Z`)
+  if (!Number.isFinite(end)) return null
+  const days = Math.ceil((end - now.getTime()) / 86400000)
+  if (days <= 0) return 'The three-year keep has ended'
+  if (days >= 365) {
+    const years = Math.floor(days / 365)
+    const months = Math.floor((days % 365) / 30)
+    return months > 0 ? `${years}y ${months}m left` : `${years}y left`
+  }
+  if (days >= 30) return `${Math.floor(days / 30)}mo left`
+  return days === 1 ? '1 day left' : `${days}d left`
 }
 
 /** Calendar day in UTC, so a stored date does not slip to the day before in US timezones. */
@@ -105,20 +138,16 @@ export function notifyDriverFilesChanged(): void {
 }
 
 /**
- * The daily job asks once per retain-until date, and only when files are still
- * there. Saving a later date clears the marker, so the new date can ask again.
+ * The daily job speaks once per retain-until date, after the keep has ended.
+ * Saving a later date clears the marker, so the new date can speak again.
  */
-export function shouldPromptDisposal(
-  view: RetentionView,
-  promptedUntil: string | null,
-  fileCount: number,
-): boolean {
-  if (!view.suggestDispose || !view.retainUntil || fileCount < 1) return false
+export function shouldPromptDisposal(view: RetentionView, promptedUntil: string | null): boolean {
+  if (!view.onFile || !view.suggestDispose || !view.retainUntil) return false
   return promptedUntil?.slice(0, 10) !== view.retainUntil
 }
 
 export const DISPOSITION_LABEL: Record<FileDisposition, string> = {
-  active: 'Active',
-  retain: 'Retain',
-  ready_to_dispose: 'Ready to remove',
+  active: 'Employed',
+  retain: 'Keep',
+  ready_to_dispose: 'Keep ended',
 }
