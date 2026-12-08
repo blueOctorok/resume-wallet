@@ -9,23 +9,18 @@ import {
 } from '@/lib/document-storage'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { loadDriverRetention } from '@/lib/employer-driver-file-store'
+import { isEmployerDriverFileKind, type EmployerDriverFileKind } from '@/lib/employer-driver-file-kinds'
 
 export const runtime = 'nodejs'
 
 const MAX_FILES = 25
 const MAX_BYTES = 10 * 1024 * 1024
-const KINDS = ['dot_application', 'application', 'other'] as const
-type FileKind = (typeof KINDS)[number]
-
-function isKind(value: string): value is FileKind {
-  return (KINDS as readonly string[]).includes(value)
-}
 
 const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
 
 interface FileRow {
   id: string
-  kind: FileKind
+  kind: EmployerDriverFileKind
   filename: string
   note: string | null
   storage_path: string
@@ -127,12 +122,12 @@ export async function POST(
 
     const form = await request.formData()
     const file = form.get('file')
-    const kindRaw = typeof form.get('kind') === 'string' ? String(form.get('kind')) : 'other'
+    const kindRaw = typeof form.get('kind') === 'string' ? String(form.get('kind')) : ''
     const noteRaw = typeof form.get('note') === 'string' ? String(form.get('note')).trim() : ''
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'Choose a file to upload' }, { status: 400 })
     }
-    if (!isKind(kindRaw)) {
+    if (!isEmployerDriverFileKind(kindRaw)) {
       return NextResponse.json({ error: 'Choose a file type' }, { status: 400 })
     }
     if (!ALLOWED_TYPES.has(file.type)) {

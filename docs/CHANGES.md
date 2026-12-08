@@ -4,6 +4,19 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **Employer paper labels match the documents they attach** (2026-12-08)
+
+The type menu on a driver's papers was DOT application, Application, and Other. It is now CDL License, DOT Med Card, MVR, PSP, and Employment Verification. The label is still the employer's choice. The file is not read.
+
+| File | Change |
+|---|---|
+| `src/lib/employer-driver-file-kinds.ts` | The five labels, shared by the menu and the save route. |
+| `src/components/employer/drivers/EmployerDriverFiles.tsx` | The type menu. |
+| `src/app/api/employer/drivers/[userId]/files/route.ts` | Accepts only those five labels. |
+| `supabase/migrations/133_employer_driver_file_kinds.sql` | Replaces the old check on `employer_driver_files.kind`. |
+
+---
+
 ## **The prompt date is its own migration** (2026-12-07)
 
 Migration 131 was already applied. A later edit had put `disposal_prompted_until` into that same file, so a fresh read of 131 no longer matched the database. The column moved to migration 132. The DQ file flag uses the columns from 131.

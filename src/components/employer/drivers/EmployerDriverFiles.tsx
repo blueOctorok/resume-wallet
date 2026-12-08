@@ -11,8 +11,13 @@ import {
   todayUtcDate,
   type RetentionView,
 } from '@/lib/employer-file-retention'
+import {
+  EMPLOYER_DRIVER_FILE_KINDS,
+  employerDriverFileKindLabel,
+  type EmployerDriverFileKind,
+} from '@/lib/employer-driver-file-kinds'
 
-type FileKind = 'dot_application' | 'application' | 'other'
+type FileKind = EmployerDriverFileKind
 
 interface EmployerFile {
   id: string
@@ -20,12 +25,6 @@ interface EmployerFile {
   filename: string
   note: string | null
   createdAt: string
-}
-
-const KIND_LABEL: Record<FileKind, string> = {
-  dot_application: 'DOT application',
-  application: 'Application',
-  other: 'Other',
 }
 
 const EMPTY_RETENTION: RetentionView = {
@@ -72,7 +71,7 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [kind, setKind] = useState<FileKind>('dot_application')
+  const [kind, setKind] = useState<FileKind>('cdl_license')
   const [note, setNote] = useState('')
   const [editingStatus, setEditingStatus] = useState(false)
   const [endedAt, setEndedAt] = useState(todayUtcDate())
@@ -310,9 +309,11 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
               onChange={(event) => setKind(event.target.value as FileKind)}
               className='mt-1 block rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm text-[#173150]'
             >
-              <option value='dot_application'>DOT application</option>
-              <option value='application'>Application</option>
-              <option value='other'>Other</option>
+              {EMPLOYER_DRIVER_FILE_KINDS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className='min-w-[12rem] flex-1 text-xs text-[#173150]'>
@@ -352,7 +353,7 @@ export default function EmployerDriverFiles({ candidateUserId }: { candidateUser
             <li key={file.id} className='flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2'>
               <span className='font-medium text-[#173150]'>{file.filename}</span>
               <span className='rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] text-[#173150]'>
-                {KIND_LABEL[file.kind]}
+                {employerDriverFileKindLabel(file.kind)}
               </span>
               <span className='text-ironside'>Uploaded {formatStamp(file.createdAt, true)}</span>
               {file.note && <span className='text-ironside'>{file.note}</span>}
