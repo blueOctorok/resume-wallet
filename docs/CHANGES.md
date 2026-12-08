@@ -4,6 +4,17 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **The prompt date is its own migration** (2026-12-07)
+
+Migration 131 was already applied. A later edit had put `disposal_prompted_until` into that same file, so a fresh read of 131 no longer matched the database. The column moved to migration 132. The DQ file flag uses the columns from 131.
+
+| File | Change |
+|---|---|
+| `supabase/migrations/131_employer_driver_file_retention.sql` | Back to the columns that already shipped. |
+| `supabase/migrations/132_driver_retention_prompted_until.sql` | Adds the date the daily notice already used. |
+
+---
+
 ## **A DQ file is a flag, then a three-year countdown** (2026-12-07)
 
 The employer DQ file is the flag that this company holds a file because the person works there. A DOT application and an MVR on the checklist are not that flag. Turning the flag on means employed, and there is no clock. Turning it off asks for the day they left and starts a keep-until date three years later, with a countdown. The list under the status board shows flagged drivers, including ones with no uploaded paper. Uploads stay on the driver as optional papers.

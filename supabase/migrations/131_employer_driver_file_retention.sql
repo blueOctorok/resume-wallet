@@ -8,8 +8,6 @@ CREATE TABLE IF NOT EXISTS employer_driver_retention (
   employment_status   TEXT NOT NULL DEFAULT 'active' CHECK (employment_status IN ('active', 'inactive')),
   ended_at            TIMESTAMPTZ,
   retain_until        DATE,
-  -- The retain-until day we already asked about. A later date can ask again.
-  disposal_prompted_until DATE,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_by          UUID REFERENCES users(id) ON DELETE SET NULL,
   PRIMARY KEY (company_id, candidate_user_id)
