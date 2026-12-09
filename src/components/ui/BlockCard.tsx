@@ -28,6 +28,8 @@ export type BlockCardProps = BlockCardHeaderVisual & {
   variant?: 'default' | 'embed'
   /** Paper face — keep midnight type even when `data-theme=dark` (career card / Build). */
   paper?: boolean
+  /** `plain` drops the square icon plate so a profile photo can be the header mark. */
+  headerIconFrame?: 'tile' | 'plain'
   className?: string
   children?: React.ReactNode
 }
@@ -83,6 +85,7 @@ function BlockCardChrome({
   headerActions,
   children,
   paper = false,
+  headerIconFrame = 'tile',
   /** Inside vault shell — no left accent bar (vault already frames the block) + roomier padding */
   embed = false,
 }: Omit<BlockCardProps, 'variant' | 'className'> & { embed?: boolean }) {
@@ -123,10 +126,15 @@ function BlockCardChrome({
         <div className='flex min-w-0 w-full flex-1 items-center gap-3 sm:w-auto'>
           <div
             className={cn(
-              'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl overflow-hidden',
-              paper
-                ? 'bg-[#f15a2b]/10 ring-1 ring-[#f15a2b]/20'
-                : 'bg-gradient-to-br from-teal-500/20 via-cyan-500/12 to-violet-500/15 shadow-inner shadow-teal-900/5 ring-1 ring-teal-500/25 dark:from-teal-400/25 dark:via-teal-500/10 dark:to-violet-500/20 dark:ring-teal-400/30',
+              'flex flex-shrink-0 items-center justify-center',
+              headerIconFrame === 'plain'
+                ? 'overflow-visible'
+                : cn(
+                    'h-11 w-11 overflow-hidden rounded-2xl',
+                    paper
+                      ? 'bg-[#f15a2b]/10 ring-1 ring-[#f15a2b]/20'
+                      : 'bg-gradient-to-br from-teal-500/20 via-cyan-500/12 to-violet-500/15 shadow-inner shadow-teal-900/5 ring-1 ring-teal-500/25 dark:from-teal-400/25 dark:via-teal-500/10 dark:to-violet-500/20 dark:ring-teal-400/30',
+                  ),
             )}
           >
             {headerIconSlot != null ? (

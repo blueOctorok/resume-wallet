@@ -18,6 +18,8 @@ interface AvatarUploadProps {
    * Use on hub hero avatars so new users see they can add a photo.
    */
   persistentUploadHint?: boolean
+  /** Smaller corner camera, for a header tile instead of a hero portrait. */
+  compactHint?: boolean
   /** Match `Avatar` — circular frame (career card ring). */
   round?: boolean
   /** Native tooltip on the click target (accessibility hint). */
@@ -42,6 +44,7 @@ export default function AvatarUpload({
   onSuccess,
   className = '',
   persistentUploadHint = false,
+  compactHint = false,
   round = false,
   title,
 }: AvatarUploadProps) {
@@ -92,10 +95,14 @@ export default function AvatarUpload({
 
       {persistentUploadHint && !uploading ? (
         <span
-          className='pointer-events-none absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-teal-500 text-white shadow-md dark:border-gray-950'
+          className={
+            compactHint
+              ? 'pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#f15a2b] text-white shadow-md'
+              : 'pointer-events-none absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-teal-500 text-white shadow-md dark:border-gray-950'
+          }
           aria-hidden
         >
-          <Camera className='h-4 w-4' />
+          <Camera className={compactHint ? 'h-3 w-3' : 'h-4 w-4'} />
         </span>
       ) : null}
 

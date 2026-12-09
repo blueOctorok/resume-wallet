@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ArrowRight, FolderCheck } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import AvatarUpload from '@/components/ui/AvatarUpload'
 import { useAuthStore, useUIStore } from '@/stores'
 import { useHubBlocksStore } from '@/stores/hub-blocks-store'
 import { useJourneyProgress } from '@/stores/journey-store'
@@ -47,6 +48,7 @@ export default function BuildBoard() {
   const setShowProfileSetup = useAuthStore((s) => s.setShowProfileSetup)
   const sessionUserId = useAuthStore((s) => s.sessionUserId)
   const userProfile = useHubBlocksStore((s) => s.userProfile)
+  const updateAvatarUrl = useHubBlocksStore((s) => s.updateAvatarUrl)
   const { theme } = useTheme()
   const [resumeProjection, setResumeProjection] = useState<ResumeProjection | null>(null)
   const [resumeLoading, setResumeLoading] = useState(false)
@@ -138,7 +140,21 @@ export default function BuildBoard() {
       <BlockCard
         variant='embed'
         paper
-        icon={FolderCheck}
+        headerIconFrame='plain'
+        headerIconSlot={
+          <AvatarUpload
+            name={displayName || 'Driver'}
+            avatarUrl={userProfile?.avatarUrl}
+            size='lg'
+            color='teal'
+            round
+            persistentUploadHint
+            compactHint
+            uploadEndpoint='/api/user/avatar'
+            onSuccess={updateAvatarUrl}
+            title='Add or change profile photo'
+          />
+        }
         title='Career Card'
         description='What to do first, then every piece a complete file needs — including ones we have not shipped yet.'
         status={overallStatus}
@@ -149,7 +165,6 @@ export default function BuildBoard() {
         }
       >
         {sessionUserId ? <EmployerAskBanner sessionUserId={sessionUserId} isDark={false} /> : null}
-        <CardVisibility onShare={() => setShareOpen(true)} />
         <DqCoachPanel
           onViewResume={() => void openResumePreview()}
           resumeLoading={resumeLoading}
@@ -213,6 +228,10 @@ export default function BuildBoard() {
             })}
             </ul>
           </ResumePaperCard>
+        </div>
+
+        <div className='mt-6'>
+          <CardVisibility onShare={() => setShareOpen(true)} />
         </div>
       </BlockCard>
 

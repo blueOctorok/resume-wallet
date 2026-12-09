@@ -55,7 +55,7 @@ export default function CardVisibility({ onShare }: { onShare: () => void }) {
   }, [discoverable])
 
   return (
-    <div className='mb-5 flex flex-col gap-3 rounded-xl border border-[#173150]/10 bg-white/80 px-3 py-3 sm:flex-row sm:items-center sm:justify-between'>
+    <div className='flex flex-col gap-3 rounded-xl border border-[#173150]/10 bg-white/80 px-3 py-3 sm:flex-row sm:items-center sm:justify-between'>
       <div className='min-w-0'>
         <p className='text-[11px] font-bold uppercase tracking-[0.16em] text-[#f15a2b]'>Who can see this</p>
         <p className='mt-0.5 text-xs leading-snug text-[#173150]'>

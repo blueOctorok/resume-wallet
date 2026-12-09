@@ -92,6 +92,17 @@ The PDF rebuilds from the raw XML, so the next open of an already-stored report 
 
 ---
 
+## **Profile photo is back on the career card** (2026-12-09)
+
+The folder icon in the card header had replaced the photo, so there was no way to add a picture. The header is the photo again: click it, or the camera on the corner, to upload. "Who can see this" moved to the bottom of the card, after the packet. It is a setting, not the first thing on the page.
+
+| File | Change |
+|---|---|
+| `src/components/hub/BuildBoard.tsx` | Header photo upload. Visibility row at the bottom. |
+| `src/components/ui/BlockCard.tsx` | Header icon no longer clips the camera badge. |
+
+---
+
 ## **The card explains who can see it** (2026-11-25)
 
 Four notices sat above the career card, and two of them were the same screening ask. The empty "no views yet" line and the find-me banner are gone. One employer request stays, inside the card. Findable, Hide me, and Share sit on the card. The guide now says why: carriers can find the card before you apply, Hide me means a company sees you only after you apply, and a share link still works after you hide.
