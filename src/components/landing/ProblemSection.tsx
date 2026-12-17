@@ -1,9 +1,10 @@
 'use client'
 
 /**
- * Why the file exists — every carrier hands you the same application, you
- * retype it, and the last copy is thrown away. Resume-inbox noise stays as
- * contrast, not the lead.
+ * Why the file exists — the same paperwork hurts from both ends. The driver
+ * retypes the application for every carrier and the last copy is thrown away.
+ * The employer gets an inbox of resumes nobody can check. Each card says
+ * whose problem it is.
  */
 
 import { ClipboardList, Inbox, RotateCcw } from 'lucide-react'
@@ -13,16 +14,19 @@ import { headingText, mutedText, paperBand, LandingContainer, SectionHeader } fr
 const PROBLEMS = [
   {
     icon: ClipboardList,
+    who: 'Drivers',
     title: 'The same form, every carrier',
-    body: 'Every trucking company collects a DOT application before you drive. The questions are the same. You still fill a new packet for each one.',
+    body: 'Every trucking company collects a DOT application before a driver starts. The questions are the same. The driver still fills a new packet for each one.',
   },
   {
     icon: RotateCcw,
+    who: 'Drivers',
     title: 'Retype, then throw away',
-    body: 'Work history, license fields, and references get typed again and again. The last copy sits in someone else’s inbox and never comes with you.',
+    body: 'Work history, license fields, and references get typed again and again. The last copy sits in someone else’s inbox and never comes with the driver.',
   },
   {
     icon: Inbox,
+    who: 'Employers',
     title: 'Resumes that say nothing',
     body: 'Employer inboxes are full of AI-written resumes nobody can check. A finished federal application is the signal. A keyword soup is not.',
   },
@@ -34,7 +38,13 @@ export default function ProblemSection({ isDark }: { isDark: boolean }) {
       <LandingContainer>
         <SectionHeader
           eyebrow='Why this exists'
-          title='Stop retyping the same application.'
+          title={
+            <>
+              One side retypes it.
+              <br />
+              The other side can&rsquo;t check it.
+            </>
+          }
           lede='Carriers need a driver qualification file. Drivers should not rebuild it from scratch for every job.'
           isDark={isDark}
         />
@@ -57,7 +67,12 @@ export default function ProblemSection({ isDark }: { isDark: boolean }) {
                 )}
                 style={{ transitionDelay: `${i * 120}ms` }}
               >
-                <Icon className={cn('h-5 w-5', isDark ? 'text-[#f15a2b]/80' : 'text-[#f15a2b]')} />
+                <div className='flex items-center gap-2.5'>
+                  <Icon className={cn('h-5 w-5', isDark ? 'text-[#f15a2b]/80' : 'text-[#f15a2b]')} />
+                  <span className='font-mono text-[9px] font-semibold uppercase tracking-wider text-ironside'>
+                    {item.who}
+                  </span>
+                </div>
                 <h3 className={cn('mt-4 font-display text-xl font-medium tracking-tight', headingText(isDark))}>
                   {item.title}
                 </h3>

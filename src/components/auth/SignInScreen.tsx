@@ -9,7 +9,8 @@ import LoadingScreen from '@/components/LoadingScreen'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import ProvvenWordmark from '@/components/ui/ProvvenWordmark'
-import { GOLD_CTA, InkBand, SealDivider } from '@/components/landing/landing-shared'
+import { GOLD_CTA, InkBand, SealDivider, type AccountSide } from '@/components/landing/landing-shared'
+import EmployerAccessModal from '@/components/employer/EmployerAccessModal'
 import { cn } from '@/lib/utils'
 import {
   onboardTokenFromPath,
@@ -46,6 +47,23 @@ const INK_INPUT =
 
 const INK_LABEL = 'mb-1.5 block text-sm font-medium text-slate-300'
 
+/**
+ * Wording for the side picked on the homepage (`/sign-in?as=driver|employer`).
+ * It only changes what the screen says. The hub is decided on the server from
+ * the account, so a wrong or missing `as` cannot hand anyone an employer view.
+ */
+const SIDE_COPY: Record<AccountSide, { title: string; note: string }> = {
+  driver: {
+    title: 'Driver log in',
+    note: 'New here? Enter your email and your free account starts with the code we send.',
+  },
+  employer: {
+    title: 'Employer log in',
+    note: 'Use the company email on your Provven account.',
+  },
+}
+const SHARED_COPY = { title: 'Log in', note: 'Candidates and employers use the same door' }
+
 function SignInAtmosphere() {
   return null
 }
@@ -64,6 +82,10 @@ export default function SignInScreen() {
   const next = safeNext(searchParams.get('next'))
   const postAuthPath = resolvePostAuthPath(next)
   const prefillEmail = searchParams.get('email') ?? ''
+  const asParam = searchParams.get('as')
+  const side: AccountSide | null = asParam === 'driver' || asParam === 'employer' ? asParam : null
+  const copy = side ? SIDE_COPY[side] : SHARED_COPY
+  const [showEmployerAccess, setShowEmployerAccess] = useState(false)
 
   useEffect(() => {
     stashAuthNext(postAuthPath)
@@ -229,11 +251,9 @@ export default function SignInScreen() {
 
           <div className='mb-6 text-center'>
             <h1 className='font-display text-2xl font-medium tracking-tight text-[#f4f1ea]'>
-              Log in
+              {copy.title}
             </h1>
-            <p className='mt-2 text-sm leading-relaxed text-slate-400'>
-              Candidates and employers use the same door
-            </p>
+            <p className='mt-2 text-sm leading-relaxed text-slate-400'>{copy.note}</p>
             {prefillEmail ? (
               <p className='mt-3 text-xs text-[#f15a2b]/90'>
                 Use the email your invite was sent to, then we&apos;ll email you a code.
@@ -375,14 +395,27 @@ export default function SignInScreen() {
         </div>
 
         <p className='mt-8 text-center text-sm text-slate-400'>
-          <Link
-            href='/?guided=1'
-            className='font-medium text-[#f15a2b] transition-colors hover:text-[#f15a2b]'
-          >
-            Just browsing? Explore jobs first
-          </Link>
+          {side === 'employer' ? (
+            // A company with no account must not sign in here: a brand-new
+            // email becomes a driver account. Send them to the access form.
+            <button
+              type='button'
+              onClick={() => setShowEmployerAccess(true)}
+              className='font-medium text-[#f15a2b] underline decoration-[#f15a2b]/50 underline-offset-4'
+            >
+              New company? Get employer access
+            </button>
+          ) : (
+            <Link
+              href='/?guided=1'
+              className='font-medium text-[#f15a2b] transition-colors hover:text-[#f15a2b]'
+            >
+              Just browsing? Explore jobs first
+            </Link>
+          )}
         </p>
       </div>
+      {showEmployerAccess && <EmployerAccessModal onClose={() => setShowEmployerAccess(false)} />}
     </InkBand>
   )
 }

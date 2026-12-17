@@ -446,8 +446,7 @@ const HomeContent = () => {
         {sessionSettled && isGuest && (
           <ErrorBoundary section='Landing'>
             <LandingPage
-              isAuthenticated={false}
-              onLogIn={() => router.push('/sign-in')}
+              onLogIn={(side) => router.push(`/sign-in?as=${side}`)}
               onBrowseJobs={enterGuidedMode}
             />
           </ErrorBoundary>

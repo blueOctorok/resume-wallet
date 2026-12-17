@@ -42,7 +42,7 @@ export default function CareerCardSection({ isDark }: { isDark: boolean }) {
         <div className='grid items-center gap-12 lg:grid-cols-2 lg:gap-20'>
           <div data-reveal>
             <SectionHeader
-              eyebrow='Fill it once'
+              eyebrow='For drivers · Fill it once'
               title={
                 <>
                   Type it one time.

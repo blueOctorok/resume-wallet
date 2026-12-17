@@ -32,6 +32,7 @@ export default function EmployerAccessModal({
   const [name, setName] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [email, setEmail] = useState('')
+  const [dotNumber, setDotNumber] = useState('')
   const [accepted, setAccepted] = useState(false)
   const [showTerms, setShowTerms] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -64,6 +65,7 @@ export default function EmployerAccessModal({
           name: name.trim(),
           companyName: companyName.trim(),
           email: email.trim(),
+          ...(dotNumber ? { dotNumber } : {}),
           ...(shareToken ? { shareToken } : {}),
           termsAccepted: true,
         }),
@@ -189,6 +191,21 @@ export default function EmployerAccessModal({
               Work email — not Gmail, Yahoo, or Outlook.com.
             </p>
             {emailLooksPersonal && <p className="mt-1 text-xs text-red-600">{WORK_EMAIL_ERROR}</p>}
+          </div>
+          <div>
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="USDOT number (optional)"
+              value={dotNumber}
+              // Digits only, so "USDOT 1234567" pasted from a website still works.
+              onChange={(e) => setDotNumber(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              className={fieldClass}
+            />
+            <p className="mt-1 text-[11px] text-[#173150]/70">
+              Motor carriers: add it so we can confirm your company. Staffing agencies can leave
+              it blank.
+            </p>
           </div>
           <label className="flex items-start gap-2 text-xs leading-snug text-[#173150]">
             <input

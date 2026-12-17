@@ -90,6 +90,37 @@ async function readAccountTier(
   return toCompanyAccountTier(data?.account_tier)
 }
 
+/** 403 body for a company Provven has not approved (pending) or has switched off (suspended). */
+export const COMPANY_NOT_APPROVED_ERROR =
+  'Your company is not approved on Provven yet. Drivers open up after approval.'
+
+/**
+ * NULL counts as active to match /api/employer/hub, which decides what the
+ * screen shows. If the two disagreed, a company would see a hub whose every
+ * request fails.
+ */
+export function isApprovedCompanyStatus(status: string | null | undefined): boolean {
+  return (status ?? 'active') === 'active'
+}
+
+/**
+ * Only an approved company may see or contact a driver. The hub hides search
+ * while a company is pending, but a signed-in pending company can still call
+ * the API directly, so every route that reaches a driver asks this too.
+ * Fails closed: if the company row can't be read, the answer is no.
+ */
+export async function isCompanyApproved(
+  supabase: SupabaseClient,
+  companyId: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from('companies')
+    .select('status')
+    .eq('id', companyId)
+    .maybeSingle()
+  return Boolean(data) && isApprovedCompanyStatus(data?.status)
+}
+
 export async function companyHasEmployerBlock(
   supabase: SupabaseClient,
   companyId: string,

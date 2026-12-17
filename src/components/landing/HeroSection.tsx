@@ -4,37 +4,33 @@
  * Hero — one composition: brand, headline, one supporting line, CTA group,
  * and the DQ file as the dominant visual on a full-bleed ink plane.
  *
- * The DOT application leads. The resume is one line under the supporting
- * copy, because the resume is printed from the application.
+ * Both sides are named before the first scroll: the lockup rule, the H1, and
+ * the buttons each say driver and employer. The DOT application still leads.
+ *
+ * "Find drivers" opens the company access form. A guest never sees a driver.
  *
  * Entrance animation is pure CSS (`lp-rise` classes defined in LandingPage)
  * with staggered delays; `motion-reduce` disables it entirely.
  */
 
-import { ArrowRight, Building2 } from 'lucide-react'
+import { ArrowRight, Building2, Search } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import ProvvenWordmark from '@/components/ui/ProvvenWordmark'
 import { cn } from '@/lib/utils'
 import { SITE_SEO } from '@/lib/site-seo'
 import DqFileCard from './DqFileCard'
-import { GOLD_CTA, InkBand, LandingContainer } from './landing-shared'
+import { AudienceDoorButton, GOLD_CTA, InkBand, LandingContainer } from './landing-shared'
 
 interface HeroSectionProps {
-  isAuthenticated: boolean
-  /** One front door — role routes to candidate or employer hub after auth */
+  /** Opens the driver / employer chooser */
   onLogIn: () => void
-  onForEmployers: () => void
-  onBrowseJobs?: () => void
+  /** Guest job board — no account needed */
+  onBrowseJobs: () => void
+  /** Company access form */
+  onFindDrivers: () => void
 }
 
-export default function HeroSection({
-  isAuthenticated,
-  onLogIn,
-  onForEmployers,
-  onBrowseJobs,
-}: HeroSectionProps) {
-  const primaryLabel = isAuthenticated ? 'Go to your hub' : 'Log in'
-
+export default function HeroSection({ onLogIn, onBrowseJobs, onFindDrivers }: HeroSectionProps) {
   return (
     <InkBand className='border-b border-white/[0.06]'>
       <LandingContainer className='pb-20 pt-14 sm:pb-28 sm:pt-20 lg:pt-24'>
@@ -51,7 +47,7 @@ export default function HeroSection({
               <div className='mx-auto mt-3 flex max-w-xs items-center gap-3 xl:mx-0'>
                 <span className='h-px flex-1 bg-gradient-to-r from-transparent via-[#f15a2b]/55 to-[#f15a2b]/55 xl:from-[#f15a2b]/55' />
                 <p className='shrink-0 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#f15a2b]'>
-                  Free for drivers
+                  For drivers &amp; employers
                 </p>
                 <span className='h-px flex-1 bg-gradient-to-l from-transparent via-[#f15a2b]/55 to-[#f15a2b]/55' />
               </div>
@@ -62,8 +58,8 @@ export default function HeroSection({
               className='lp-rise mt-10 text-[1.65rem] font-semibold leading-[1.15] tracking-tight text-[#f4f1ea] sm:text-4xl xl:text-[2.75rem]'
               style={{ animationDelay: '120ms' }}
             >
-              Your DOT Application. Done Once.{' '}
-              <em className='font-semibold not-italic text-[#f15a2b]'>Share It With Employers.</em>
+              One DOT Application. Drivers Fill It Once.{' '}
+              <em className='font-semibold not-italic text-[#f15a2b]'>Employers Hire From It.</em>
             </h1>
 
             <p
@@ -80,46 +76,30 @@ export default function HeroSection({
             </p>
 
             <div
-              className='lp-rise mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center xl:justify-start'
+              className='lp-rise mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row xl:justify-start'
               style={{ animationDelay: '320ms' }}
             >
               <Button
                 variant='primary'
                 size='lg'
                 onClick={onLogIn}
-                className={cn('group h-auto rounded-xl px-8 py-4 text-base', GOLD_CTA)}
+                className={cn('group h-auto rounded-xl px-7 py-4 text-base', GOLD_CTA)}
               >
-                {primaryLabel}
+                Log in or sign up
                 <ArrowRight className='h-5 w-5 transition-transform group-hover:translate-x-1' />
               </Button>
-              <Button
-                variant='secondary'
-                size='lg'
-                onClick={onForEmployers}
-                className={cn(
-                  'h-auto rounded-xl px-8 py-4 text-base',
-                  'border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/[0.12] dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.12]',
-                )}
-              >
-                <Building2 className='h-4 w-4' />
-                I&rsquo;m hiring
-              </Button>
+              <div className='grid grid-cols-2 gap-3'>
+                <AudienceDoorButton audience='Drivers' label='Browse jobs' icon={Search} onClick={onBrowseJobs} onInk />
+                <AudienceDoorButton audience='Employers' label='Find drivers' icon={Building2} onClick={onFindDrivers} onInk />
+              </div>
             </div>
 
-            <div className='lp-rise mt-6' style={{ animationDelay: '420ms' }}>
-              {onBrowseJobs && (
-                <button
-                  type='button'
-                  onClick={onBrowseJobs}
-                  className='text-sm text-ironside underline decoration-ironside/50 underline-offset-4 transition-colors hover:text-[#f15a2b] hover:decoration-[#f15a2b]/50'
-                >
-                  or browse jobs without an account
-                </button>
-              )}
-              <p className='mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-ironside'>
-                free for drivers · screening orders are separate · no wallet
-              </p>
-            </div>
+            <p
+              className='lp-rise mt-6 font-mono text-[10px] uppercase leading-relaxed tracking-[0.18em] text-ironside'
+              style={{ animationDelay: '420ms' }}
+            >
+              free for drivers · driver search is for approved companies only · no wallet
+            </p>
           </div>
 
           <div className='lp-rise relative flex min-w-0 justify-center xl:justify-end' style={{ animationDelay: '260ms' }}>

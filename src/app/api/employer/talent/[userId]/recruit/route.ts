@@ -12,6 +12,7 @@ import {
   getDevGithub,
   getDevPortfolio,
 } from '@/lib/block-data'
+import { COMPANY_NOT_APPROVED_ERROR, isCompanyApproved } from '@/lib/employer-company-access'
 
 // Special title used to identify the auto-created talent pool job
 const TALENT_POOL_TITLE = '— Talent Pool —'
@@ -90,6 +91,9 @@ export async function POST(
 
     if (!companyId) {
       return NextResponse.json({ error: 'No company access' }, { status: 403 })
+    }
+    if (!(await isCompanyApproved(supabase, companyId))) {
+      return NextResponse.json({ error: COMPANY_NOT_APPROVED_ERROR }, { status: 403 })
     }
 
     // Resolve the job posting — either from ID or talent pool

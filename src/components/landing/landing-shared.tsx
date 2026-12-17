@@ -20,7 +20,12 @@
  */
 
 import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import Button from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
+
+/** The two kinds of account. Sign-in is one door; this only picks the wording and the sign-up path. */
+export type AccountSide = 'driver' | 'employer'
 
 /** Muted body copy — darker neighbor of Ironside so ledes stay readable */
 export function mutedText(isDark: boolean) {
@@ -49,6 +54,39 @@ export function paperBand(isDark: boolean, tint = false) {
  */
 export const GOLD_CTA =
   'bg-ember text-white shadow-lg shadow-black/25 hover:brightness-110 dark:bg-ember dark:text-white dark:hover:brightness-110'
+
+interface AudienceDoorButtonProps {
+  /** Who the button is for — printed above the action so neither side has to guess */
+  audience: string
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+  /** Sits on an ink band (hero) rather than paper (final CTA) */
+  onInk?: boolean
+}
+
+/** Secondary CTA that names its audience: "DRIVERS / Browse jobs", "EMPLOYERS / Find drivers". */
+export function AudienceDoorButton({ audience, label, icon: Icon, onClick, onInk = false }: AudienceDoorButtonProps) {
+  return (
+    <Button
+      variant='secondary'
+      size='lg'
+      onClick={onClick}
+      className={cn(
+        'h-auto justify-start rounded-xl px-4 py-3 text-left',
+        onInk
+          ? 'border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/[0.12] dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.12]'
+          : 'border-ironside/30 bg-white text-[#173150] hover:bg-stone-50 dark:border-ironside/30 dark:bg-white dark:text-[#173150] dark:hover:bg-stone-50',
+      )}
+    >
+      <Icon className='h-4 w-4 shrink-0 text-[#f15a2b]' aria-hidden />
+      <span className='flex flex-col leading-tight'>
+        <span className='text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f15a2b]'>{audience}</span>
+        <span className='text-base'>{label}</span>
+      </span>
+    </Button>
+  )
+}
 
 /** White paper document that sits on an ink band — the DQ file and the disclosure card share it. */
 export const PAPER_DOCUMENT =

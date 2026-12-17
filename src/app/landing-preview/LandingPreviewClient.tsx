@@ -6,8 +6,7 @@ import LandingPage from '@/components/landing/LandingPage'
 export default function LandingPreviewClient() {
   return (
     <LandingPage
-      isAuthenticated={false}
-      onLogIn={() => alert('CTA: Log in → /sign-in')}
+      onLogIn={(side) => alert(`CTA: Log in → /sign-in?as=${side}`)}
       onBrowseJobs={() => alert('CTA: Browse jobs (opens Guided Mode on the real page)')}
     />
   )

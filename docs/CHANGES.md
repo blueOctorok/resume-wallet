@@ -4,6 +4,85 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **The agent can apply Supabase migrations** (2026-12-17)
+
+`.cursor/mcp.json` no longer has `read_only=true` on the Supabase connection, so the agent can apply a migration instead of handing it over to be pasted into the SQL editor. This is the live database; there is no staging copy.
+
+The working rule: the migration file goes into `supabase/migrations/` first, the SQL is shown, and only then is it applied. Supabase's own migration history is empty because every migration up to 133 was run by hand, so that history only covers migrations applied from here on. The files in `supabase/migrations/` stay the full record.
+
+---
+
+## **Unapproved companies are kept out by the server, and sign-up asks for a DOT number** (2026-12-17)
+
+Two changes to how a company gets to drivers.
+
+**The approval check moved to the server.** Until now only the screen hid driver search from a pending company. A signed-in pending company could still call the API directly. Four routes now return 403 unless the company's status is `active`: search, open a driver's card, send a request, and recruit. Suspended companies are stopped by the same check; before this, suspending a company changed nothing on these routes. Both companies on the database are active, so nobody is affected today.
+
+**Sign-up takes an optional USDOT number.** It is saved on the company. On the admin Companies tab, a pending company with a DOT number shows what FMCSA has on file (legal name, address, phone, allowed to operate or not) above the Approve button. It is looked up live, not stored. It does not approve or reject anything: DOT numbers are public, so a person still compares the record to the company name and work email. Staffing agencies have no DOT number and leave it blank.
+
+| File | Change |
+|---|---|
+| `src/lib/employer-company-access.ts` | New `isCompanyApproved`, `isApprovedCompanyStatus`, `COMPANY_NOT_APPROVED_ERROR`. |
+| `src/app/api/employer/talent/search/route.ts`, `talent/[userId]/route.ts`, `talent/[userId]/request/route.ts` (POST), `talent/[userId]/recruit/route.ts` | 403 for a company that is not active. |
+| `src/lib/fmcsa-carriers.ts` | New. FMCSA pieces shared by both callers, plus `checkFmcsaDotNumber` and `normalizeDotNumber`. |
+| `src/lib/evr-contact-research.ts` | Imports the shared FMCSA pieces instead of keeping its own copy. Behavior unchanged. |
+| `src/app/api/employer/access-request/route.ts`, `src/components/employer/EmployerAccessModal.tsx` | Optional USDOT number field, saved to `companies.dot_number` and included in the new-company email. |
+| `src/app/api/admin/companies/route.ts`, `src/components/admin/FmcsaCheckLine.tsx`, `tabs/CompaniesTab.tsx` | FMCSA record on pending company cards. |
+| `src/lib/employer-company-access.test.ts`, `src/lib/fmcsa-carriers.test.ts` | New tests. |
+
+**Needs `FMCSA_WEBKEY`.** It is not in `.env.local`, so the card shows "FMCSA check unavailable" until the key is set there and in the Vercel project's environment variables. The key is free from the [FMCSA developer site](https://mobile.fmcsa.dot.gov/QCDevsite). The lookup is tested against a made-up FMCSA response, not the real service.
+
+**Open, not changed:** the other employer routes still do not check company status. A pending company cannot find drivers through them, but it could call the invite routes directly and send invite emails and texts from Provven to addresses it already has.
+
+---
+
+## **Homepage speaks to drivers and employers** (2026-12-17)
+
+The homepage read as a driver-only page: DOT application, then fill it once, then the resume, with employers in the seventh section. It now names both sides before the first scroll and gives each side its own way in.
+
+"Log in or sign up" opens a chooser: driver or employer. Sign-in is still one door and the server still picks the hub from the account. The chooser is there for new people. A driver's account starts when they enter an email. A company has to use the access form, because a brand-new email that signs in becomes a driver account.
+
+"I'm hiring" is gone. In its place are "Browse jobs" for drivers, which opens the guest job board, and "Find drivers" for employers, which opens the company access form. A guest never sees a driver.
+
+| File | Change |
+|---|---|
+| `src/components/landing/HeroSection.tsx` | New headline, "For drivers & employers" under the logo, three buttons. |
+| `src/components/landing/AudienceSection.tsx` | New. A card for drivers (DOT application, resume, Easy apply) and a card for employers, directly under the hero. |
+| `src/components/landing/LoginRoleModal.tsx` | New. The driver or employer chooser. |
+| `src/components/landing/LandingPage.tsx` | New section order. Owns the chooser and the one employer access form. |
+| `src/components/landing/HowItWorksSection.tsx` | Four steps, each tagged with who does it. |
+| `src/components/landing/ProblemSection.tsx` | Each problem says whose it is. |
+| `src/components/landing/EmployersSection.tsx`, `FinalCtaSection.tsx`, `CareerCardSection.tsx` | Same buttons and wording as the hero. |
+| `src/components/landing/ResumeBandSection.tsx` | Deleted. The resume is a line in the drivers card. |
+| `src/components/auth/SignInScreen.tsx` | `/sign-in?as=driver` and `?as=employer` change the heading. The employer screen links to the access form. |
+| `src/lib/site-seo.ts` | Headline, description, and summary name both sides. The page title is unchanged. |
+
+**Open, not changed:** `/api/employer/talent/search` did not check that the company is approved (closed the same day, see the entry above). Also, a self-serve company gets a carrier account with no job posting, so the homepage says posting is set up during onboarding.
+
+---
+
+## **Blank background release for Pace** (2026-12-09)
+
+Pace asked for an unsigned copy of the background release to send from Adobe as they leave Tenstreet. The in-app PDF only downloads after a driver signs, so this is the same FCRA disclosure, with Pace Drivers named and the identity and signature lines empty. The "blank and unsigned / does not authorize" note is not on the form.
+
+| File | Change |
+|---|---|
+| `docs/blank-background-check-disclosure.pdf` | The blank form to send. |
+| `scripts/print-blank-background-release.tsx` | Regenerates that PDF from the disclosure text. |
+
+---
+
+## **Team brief: Bullhorn connection options** (2026-12-09)
+
+A four-page brief for a non-technical read of how Pace’s jobs could reach Provven. It compares a direct Bullhorn partnership with Kombo and Merge, and recommends a Kombo trial only if Bullhorn already allows that kind of connection for a staffing customer. No product code changed.
+
+| File | Change |
+|---|---|
+| `docs/provven-bullhorn-connection.pdf` | The brief to hand around. |
+| `docs/provven-bullhorn-connection.html` | The source, so the PDF can be regenerated. |
+
+---
+
 ## **Employer paper labels match the documents they attach** (2026-12-08)
 
 The type menu on a driver's papers was DOT application, Application, and Other. It is now CDL License, DOT Med Card, MVR, PSP, and Employment Verification. The label is still the employer's choice. The file is not read.

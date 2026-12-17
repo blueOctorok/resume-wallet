@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Provven — Connecting Pace’s Bullhorn</title>
+<style>
+  @page { size: Letter; margin: 0.5in 0.58in 0.48in; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #1f2937; font-size: 11px; line-height: 1.45; }
+  .page-break { break-before: page; }
+  .avoid-break { break-inside: avoid; }
+
+  .doc-header { background: #173150; color: #fff; padding: 22px 26px 18px; border-radius: 10px; margin-bottom: 16px; }
+  .doc-header .brand { font-size: 11px; letter-spacing: 2.4px; text-transform: uppercase; color: #f15a2b; font-weight: 700; margin-bottom: 6px; }
+  .doc-header h1 { font-size: 23px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
+  .doc-header p { font-size: 12px; color: #d6dee8; max-width: 640px; }
+  .doc-header .meta { margin-top: 12px; font-size: 9.5px; color: #94a3b8; }
+
+  h2 { font-size: 15px; color: #173150; font-weight: 700; margin: 16px 0 4px; padding-bottom: 4px; border-bottom: 2px solid #f15a2b; }
+  .section-sub { font-size: 10.5px; color: #6b7280; margin-bottom: 10px; }
+
+  .callout { margin-top: 10px; border-left: 4px solid #f15a2b; background: rgba(241,90,43,0.07); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 11px; }
+  .callout strong { color: #173150; }
+  .callout.blue { border-left-color: #00608b; background: rgba(0,96,139,0.07); }
+  .callout.amber { border-left-color: #F28A0F; background: rgba(242,138,15,0.1); }
+  .callout.teal { border-left-color: #3F8A8C; background: rgba(63,138,140,0.09); }
+
+  .flow { display: flex; align-items: stretch; gap: 0; margin-top: 8px; }
+  .flow-step { flex: 1; background: #fff; border: 1px solid #d5dde6; border-radius: 8px; padding: 10px 10px 11px; position: relative; }
+  .flow-step .n { width: 22px; height: 22px; border-radius: 50%; background: #173150; color: #fff; font-size: 11px; font-weight: 700; text-align: center; line-height: 22px; margin-bottom: 6px; }
+  .flow-step h3 { font-size: 11.5px; color: #173150; margin-bottom: 3px; }
+  .flow-step p { font-size: 10px; color: #4b5563; }
+  .arrow { width: 22px; display: flex; align-items: center; justify-content: center; color: #f15a2b; font-size: 18px; font-weight: 700; flex-shrink: 0; }
+
+  .holders { display: flex; gap: 8px; margin-top: 8px; }
+  .holder { flex: 1; border-radius: 8px; padding: 10px 12px; color: #fff; }
+  .holder h3 { font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; margin-bottom: 4px; }
+  .holder p { font-size: 10.5px; line-height: 1.4; }
+  .holder.provven { background: #173150; }
+  .holder.courier { background: #f15a2b; }
+  .holder.bullhorn { background: #00608b; }
+
+  .cards-3 { display: flex; gap: 8px; margin-top: 8px; }
+  .card { flex: 1; border: 1px solid #d5dde6; border-radius: 8px; background: #fff; overflow: hidden; }
+  .card .head { padding: 8px 10px; background: #f3f6f9; border-bottom: 1px solid #e3e8ee; font-weight: 700; color: #173150; font-size: 11.5px; }
+  .card .body { padding: 9px 10px; font-size: 10.4px; color: #374151; }
+  .card.hot { border-color: #f15a2b; }
+  .card.hot .head { background: rgba(241,90,43,0.1); }
+
+  .chart { margin-top: 8px; border: 1px solid #d5dde6; border-radius: 8px; padding: 12px 14px 10px; background: #fff; }
+  .chart h3 { font-size: 11px; color: #173150; margin-bottom: 8px; }
+  .effort { margin-top: 2px; }
+  .effort-row { display: grid; grid-template-columns: 72px 1fr; gap: 4px 10px; align-items: center; margin-bottom: 8px; }
+  .effort-row .name { font-size: 11px; font-weight: 700; color: #173150; }
+  .effort-row .track { height: 14px; background: #eef2f6; border-radius: 99px; overflow: hidden; }
+  .effort-row .fill { height: 100%; border-radius: 99px; }
+  .effort-row .note { grid-column: 2; font-size: 10px; color: #4b5563; margin-top: -2px; }
+
+  .cover { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .cover th { background: transparent; color: #6b7280; font-size: 9px; letter-spacing: 0.6px; text-transform: uppercase; padding: 0 8px 6px; border: 0; }
+  .cover td { border: 0; background: transparent; padding: 5px 8px; font-size: 11px; }
+  .cover tr:nth-child(even) td { background: #f4f7fa; }
+  .cover td.sys { font-weight: 700; color: #173150; width: 34%; }
+  .pip { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+  .pip.on { background: #3F8A8C; }
+  .pip.half { background: #F28A0F; }
+  .pip.off { background: #d5dde6; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 10.4px; margin-top: 8px; }
+  th { text-align: left; background: #173150; color: #fff; padding: 7px 8px; font-weight: 600; font-size: 10px; }
+  td { padding: 6px 8px; border-bottom: 1px solid #e6ebf0; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  td.row { font-weight: 700; color: #173150; width: 28%; }
+  .yes { color: #1f6b55; font-weight: 700; }
+  .no { color: #9a3412; font-weight: 700; }
+  .mid { color: #9a6700; font-weight: 700; }
+  th.pick { background: #f15a2b; }
+
+  .verdicts { display: flex; gap: 8px; margin-top: 8px; }
+  .verdict { flex: 1; border-radius: 8px; padding: 10px 12px; color: #fff; }
+  .verdict .who { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.85; }
+  .verdict h3 { font-size: 14px; margin: 2px 0 4px; }
+  .verdict p { font-size: 10.5px; line-height: 1.35; }
+  .verdict.go { background: #173150; }
+  .verdict.wait { background: #00608b; }
+  .verdict.stop { background: #5c6570; }
+
+  .fork { display: flex; gap: 10px; margin-top: 8px; }
+  .fork .q { flex: 0.9; background: #173150; color: #fff; border-radius: 8px; padding: 12px 14px; }
+  .fork .q h3 { font-size: 12px; margin-bottom: 6px; }
+  .fork .q p { font-size: 11px; color: #e2e8f0; }
+  .paths { flex: 1.3; display: flex; flex-direction: column; gap: 8px; }
+  .path { border-radius: 8px; padding: 10px 12px; }
+  .path h3 { font-size: 12px; margin-bottom: 3px; }
+  .path p { font-size: 10.5px; }
+  .path.yes { background: rgba(63,138,140,0.14); border: 1px solid #3F8A8C; }
+  .path.yes h3 { color: #1f5c5e; }
+  .path.no { background: rgba(242,138,15,0.12); border: 1px solid #F28A0F; }
+  .path.no h3 { color: #8a4e00; }
+
+  ul.asks { padding-left: 18px; margin-top: 6px; }
+  ul.asks li + li { margin-top: 5px; }
+
+  .footer { margin-top: 14px; padding-top: 7px; border-top: 1px solid #d5dde6; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<div class="doc-header">
+  <div class="brand">Provven · Team brief</div>
+  <h1>How Pace’s jobs get into Provven,<br/>without us rebuilding Bullhorn.</h1>
+  <p>Pace tracks jobs in Bullhorn. The next agency will track them somewhere else. This brief compares three ways to connect, in plain language, and recommends one.</p>
+  <div class="meta">December 9, 2026 · Internal · For discussion, not a build plan</div>
+</div>
+
+<div class="callout">
+  <strong>Recommendation.</strong> Try Kombo. It already carries jobs and applications between a product like ours and Bullhorn, and it also speaks the systems other staffing firms use. Do not build a direct Bullhorn connection just to unblock Pace. Merge is the same kind of service, but its Bullhorn support is unfinished and locked behind a plan we would have to buy before we could try it.
+</div>
+
+<h2>What “working” looks like</h2>
+<p class="section-sub">Four steps. The driver does the simple part. The agency keeps working where they already work.</p>
+
+<div class="flow avoid-break">
+  <div class="flow-step">
+    <div class="n">1</div>
+    <h3>Jobs show up</h3>
+    <p>Pace’s open jobs appear in Provven, with the description a driver can actually read.</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="flow-step">
+    <div class="n">2</div>
+    <h3>Driver applies</h3>
+    <p>They like the job and hit Apply. License, DOT application, and proofs are already on their file.</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="flow-step">
+    <div class="n">3</div>
+    <h3>Pace sees it</h3>
+    <p>The person and the job land in Bullhorn, where Pace’s recruiters already work.</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="flow-step">
+    <div class="n">4</div>
+    <h3>A link back</h3>
+    <p>Bullhorn gets a short link to that driver’s file in Provven. The proof stays with the driver.</p>
+  </div>
+</div>
+
+<div class="holders avoid-break">
+  <div class="holder provven">
+    <h3>Provven keeps</h3>
+    <p>The driver’s file, the Apply button, and the proofs. This is the product.</p>
+  </div>
+  <div class="holder courier">
+    <h3>The courier carries</h3>
+    <p>The job in, and the application, resume, and link back out. Nothing else.</p>
+  </div>
+  <div class="holder bullhorn">
+    <h3>Bullhorn keeps</h3>
+    <p>The job, the recruiter’s pipeline, interviews, and the hire. We don’t take those over.</p>
+  </div>
+</div>
+
+<div class="callout teal">
+  <strong>What we deliberately skip.</strong> We do not copy everyone already stored in Bullhorn. We only send applications that started in Provven. Hiring stages stay in their system.
+</div>
+
+<div class="footer"><span>Provven · Connecting Pace’s Bullhorn</span><span>1</span></div>
+
+<div class="page-break"></div>
+
+<h2>Why a direct connection is heavier than it looks</h2>
+<p class="section-sub">Bullhorn is already asking about a practice system and a fixed internet address. Those are the front door of a partner program, not a switch we flip.</p>
+
+<div class="cards-3 avoid-break">
+  <div class="card">
+    <div class="head">1 · Paperwork first</div>
+    <div class="body">Bullhorn will not give Pace a key to hand to us. A software company has to join their partner program: sign their contract as written, pay a yearly fee up front, and pass a security review. They do not publish the price, and they do not offer a monthly plan. The practice copy of Bullhorn arrives only after the review passes and the invoice clears.</div>
+  </div>
+  <div class="card">
+    <div class="head">2 · A fixed address</div>
+    <div class="body">On January 6, 2027, Bullhorn will refuse any connection that does not come from an internet address the agency has approved. Our site runs on Vercel, which uses changing addresses. Vercel can rent a fixed one for $100 a month. It is shared with other customers, and turning it on sends all of our outgoing traffic through that gate, not just Bullhorn.</div>
+  </div>
+  <div class="card hot">
+    <div class="head">3 · Then we still build it</div>
+    <div class="body">After the contract and the address, we still have to build the connection and keep it working when Bullhorn changes. The next agency may use a different system entirely. That becomes a second project. A direct Bullhorn build does not help them.</div>
+  </div>
+</div>
+
+<div class="chart avoid-break">
+  <h3>Effort before the first real application lands in Bullhorn</h3>
+  <div class="effort">
+    <div class="effort-row">
+      <div class="name">Kombo</div>
+      <div class="track"><div class="fill" style="width:38%; background:#3F8A8C;"></div></div>
+      <div class="note">Lightest. A trial can prove the four steps before anyone signs a yearly deal.</div>
+    </div>
+    <div class="effort-row">
+      <div class="name">Merge</div>
+      <div class="track"><div class="fill" style="width:68%; background:#00608b;"></div></div>
+      <div class="note">Heavier. Bullhorn is unfinished, and the plan with a public price cannot use it.</div>
+    </div>
+    <div class="effort-row">
+      <div class="name">Direct</div>
+      <div class="track"><div class="fill" style="width:100%; background:#f15a2b;"></div></div>
+      <div class="note">Heaviest. Contract, unpublished yearly fee, security review, fixed address, then the build. Bullhorn only.</div>
+    </div>
+  </div>
+</div>
+
+<div class="chart avoid-break">
+  <h3>Will this help the next agency, or only Pace?</h3>
+  <table class="cover">
+    <tr><th></th><th>Kombo</th><th>Merge</th><th>Build it ourselves</th></tr>
+    <tr>
+      <td class="sys">Bullhorn (Pace)</td>
+      <td><span class="pip on"></span>Ready</td>
+      <td><span class="pip half"></span>Unfinished</td>
+      <td><span class="pip on"></span>After the partner program</td>
+    </tr>
+    <tr>
+      <td class="sys">JobDiva</td>
+      <td><span class="pip on"></span>Ready</td>
+      <td><span class="pip half"></span>Unfinished</td>
+      <td><span class="pip off"></span>A new project</td>
+    </tr>
+    <tr>
+      <td class="sys">Avionté</td>
+      <td><span class="pip on"></span>Ready</td>
+      <td><span class="pip off"></span>Not offered</td>
+      <td><span class="pip off"></span>A new project</td>
+    </tr>
+    <tr>
+      <td class="sys">A system we have not met yet</td>
+      <td><span class="pip on"></span>Likely, if they already speak it</td>
+      <td><span class="pip half"></span>Only if it is on their list</td>
+      <td><span class="pip off"></span>Always a new project</td>
+    </tr>
+  </table>
+</div>
+
+<div class="callout amber">
+  <strong>The $100 address does not remove the partner program.</strong> It only answers the internet-address question. The contract, the security review, and the yearly fee are still in front of any test.
+</div>
+
+<div class="footer"><span>Provven · Connecting Pace’s Bullhorn</span><span>2</span></div>
+
+<div class="page-break"></div>
+
+<h2>The three options, side by side</h2>
+<p class="section-sub">Same job. Very different weight. Kombo is the only one that is ready for Bullhorn and for the next agency.</p>
+
+<div class="verdicts avoid-break">
+  <div class="verdict go">
+    <div class="who">Try this</div>
+    <h3>Kombo</h3>
+    <p>A courier that already speaks Bullhorn and the other staffing systems. We connect once. Each new agency is another connection, not another build.</p>
+  </div>
+  <div class="verdict wait">
+    <div class="who">Not for us yet</div>
+    <h3>Merge</h3>
+    <p>Same kind of courier, better known. Their Bullhorn connection is unfinished, and the plan with a public price cannot use it.</p>
+  </div>
+  <div class="verdict stop">
+    <div class="who">Later, if ever</div>
+    <h3>Direct</h3>
+    <p>The official Bullhorn partnership. Right if we want to be listed in their store for many agencies. Wrong as the way to unblock Pace.</p>
+  </div>
+</div>
+
+<table class="avoid-break">
+  <tr>
+    <th>What the team cares about</th>
+    <th class="pick">Kombo</th>
+    <th>Merge</th>
+    <th>Build it ourselves</th>
+  </tr>
+  <tr>
+    <td class="row">Pace’s jobs show up in Provven</td>
+    <td class="yes">Yes</td>
+    <td class="yes">Yes</td>
+    <td class="mid">After we build it</td>
+  </tr>
+  <tr>
+    <td class="row">An application lands in Bullhorn</td>
+    <td class="yes">Yes</td>
+    <td class="yes">Yes, where their unfinished connection allows it</td>
+    <td class="mid">After we build it</td>
+  </tr>
+  <tr>
+    <td class="row">Resume attached, plus a link to the file</td>
+    <td class="yes">Yes. The link is a standard feature, including on Bullhorn</td>
+    <td class="mid">Resume yes. A simple link back to the file is not something they offer on Bullhorn</td>
+    <td class="mid">We would invent and maintain it</td>
+  </tr>
+  <tr>
+    <td class="row">Ready for the Jan 6, 2027 address rule</td>
+    <td class="yes">Yes. They supply the fixed addresses Pace approves</td>
+    <td class="yes">Yes. They publish a fixed list</td>
+    <td class="no">Our problem. $100 a month on Vercel, shared</td>
+  </tr>
+  <tr>
+    <td class="row">Something we can try now</td>
+    <td class="yes">Yes. Their own practice system, before a contract</td>
+    <td class="mid">Shared practice logins on the expensive plan, and they expire</td>
+    <td class="no">No practice system until we pay and pass review</td>
+  </tr>
+  <tr>
+    <td class="row">How finished Bullhorn is</td>
+    <td class="yes">A normal, current connection</td>
+    <td class="no">Unfinished. Their staff has to turn it on</td>
+    <td class="mid">Native, once we are partners</td>
+  </tr>
+  <tr>
+    <td class="row">The next agency, on a different system</td>
+    <td class="yes">Same connection. JobDiva and Avionté are already supported</td>
+    <td class="mid">JobDiva yes, also unfinished. Avionté is not on their list</td>
+    <td class="no">A new project every time</td>
+  </tr>
+  <tr>
+    <td class="row">What it costs</td>
+    <td>Yearly fee, plus a fee per agency. Sending applications needs their higher plan. They quote it. The price does not grow with the number of applications.</td>
+    <td>The published plan is free for 3 connections, then $650 a month. That plan cannot use Bullhorn. The plan that can is custom-priced.</td>
+    <td>Yearly Bullhorn fee, amount unpublished, paid in full. Extra $1,000–$4,000 to be listed in their store.</td>
+  </tr>
+  <tr>
+    <td class="row">Security paperwork</td>
+    <td class="yes">Independently audited. Data can stay on servers in the United States.</td>
+    <td class="yes">Independently audited, including a US option.</td>
+    <td class="no">We answer Bullhorn’s security review ourselves.</td>
+  </tr>
+</table>
+
+<div class="footer"><span>Provven · Connecting Pace’s Bullhorn</span><span>3</span></div>
+
+<div class="page-break"></div>
+
+<h2>The one catch</h2>
+<p class="section-sub">Kombo fits the work. Bullhorn’s own rules are the thing that can still say no.</p>
+
+<p>Bullhorn publishes a rule that they do not want a middleman company in the middle of the connection. They want the software company itself to connect, with its own people, after joining the partner program. Kombo says openly that it is not an official Bullhorn partner. Other products still get connected, because the staffing firm asks Bullhorn to approve it. Sometimes Bullhorn says yes, since their own customer asked. Their written rule says they are allowed to say no.</p>
+
+<div class="fork avoid-break">
+  <div class="q">
+    <h3>Ask Kombo this, in writing, before Pace emails Bullhorn.</h3>
+    <p>“When a staffing firm asks Bullhorn to approve a connection through you, does Bullhorn say yes? Can you point us to a staffing customer who has done it?”</p>
+  </div>
+  <div class="paths">
+    <div class="path yes">
+      <h3>If they say yes, and can show a customer</h3>
+      <p>Run the trial with Pace. Keep the data in the United States. Turn on their fixed addresses so the 2027 rule is already handled. Send only jobs, and only applications that started in Provven.</p>
+    </div>
+    <div class="path no">
+      <h3>If they hesitate</h3>
+      <p>Stop. A direct build is then the only path Bullhorn will stand behind. Ask them for the yearly price before any building starts. That is a business decision, not an engineering one.</p>
+    </div>
+  </div>
+</div>
+
+<h2>What we’d like the team to decide</h2>
+<ul class="asks">
+  <li><strong>Approve a Kombo trial</strong>, and only move Pace onto it if Kombo can show that Bullhorn already allows this for a staffing customer.</li>
+  <li><strong>Do not start a direct Bullhorn build</strong> to solve Pace alone. Revisit it only if we want to be an official Bullhorn partner for many agencies, and only after the yearly price is on the table.</li>
+  <li><strong>Keep the split.</strong> Provven holds the driver’s file. Bullhorn holds the job and the hire. The courier moves the application, the resume, and a link. It does not move Pace’s whole database.</li>
+</ul>
+
+<div class="callout blue">
+  <strong>Why this is the smaller risk.</strong> A direct connection spends a yearly fee and months of work to reach four steps Kombo already offers, and it still leaves the next agency unsolved. The trial answers the only open question — will Bullhorn allow the courier — before we spend either.
+</div>
+
+<h2>Where these facts came from</h2>
+<p class="section-sub">Checked December 9, 2026. Prices that are not listed below are not published.</p>
+<table>
+  <tr><td class="row">Bullhorn’s own rules</td><td>A software company must sign their partner contract. The yearly fee is paid up front, and they do not offer a monthly plan. They do not allow a middleman to build the connection. The practice system comes only after a security review and a paid invoice.</td></tr>
+  <tr><td class="row">January 6, 2027</td><td>Bullhorn will block any connection that does not come from an internet address the agency has approved.</td></tr>
+  <tr><td class="row">Kombo and Merge</td><td>Their public pages for Bullhorn, their price pages, and their security pages. Kombo already lists Bullhorn, JobDiva, and Avionté. Merge lists Bullhorn and JobDiva as unfinished, and does not list Avionté.</td></tr>
+  <tr><td class="row">Our hosting</td><td>Vercel’s published price for a fixed internet address is $100 a month per project, on a shared address.</td></tr>
+</table>
+
+<div class="footer"><span>Provven · Internal · December 9, 2026</span><span>4</span></div>
+
+</body>
+</html>

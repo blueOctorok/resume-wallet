@@ -1,5 +1,6 @@
 import { ReactNode } from 'react'
 import type { CompanyAccountTier } from '@/lib/company-account-tier'
+import type { FmcsaDotCheck } from '@/lib/fmcsa-carriers'
 
 export type TabId =
   | 'companies'
@@ -90,6 +91,8 @@ export interface AdminCompany {
   id: string
   name: string
   dotNumber: string | null
+  /** FMCSA's record for `dotNumber`. Only looked up while the company is pending. */
+  fmcsa?: FmcsaDotCheck | null
   mcNumber: string | null
   status: 'pending' | 'active' | 'suspended'
   email: string | null

@@ -12,6 +12,7 @@ import {
   isCompanyAccountTier,
   toCompanyAccountTier,
 } from '@/lib/company-account-tier'
+import { checkFmcsaDotNumber } from '@/lib/fmcsa-carriers'
 
 /**
  * GET /api/admin/companies
@@ -105,6 +106,16 @@ export async function GET(request: NextRequest) {
       return acc
     }, {} as Record<string, number>)
 
+    // FMCSA record for each company still waiting on a decision. Looked up live
+    // instead of stored at sign-up, so the reviewer sees today's operating status.
+    const fmcsaByCompany = new Map(
+      await Promise.all(
+        (companies || [])
+          .filter((c) => c.status === 'pending' && c.dot_number)
+          .map(async (c) => [c.id, await checkFmcsaDotNumber(c.dot_number)] as const),
+      ),
+    )
+
     // Process companies
     const processedCompanies = (companies || []).map(company => {
       const owner = company.users as any
@@ -112,6 +123,7 @@ export async function GET(request: NextRequest) {
         id: company.id,
         name: company.company_name,
         dotNumber: company.dot_number,
+        fmcsa: fmcsaByCompany.get(company.id) ?? null,
         mcNumber: company.mc_number,
         status: company.status || 'active',
         email: company.email,

@@ -1,31 +1,32 @@
 'use client'
 
 /**
- * Final CTA — repeats the hero promise, not “build a card.”
+ * Final CTA — repeats the hero promise and the same three ways in.
  */
 
-import { ArrowRight, Building2 } from 'lucide-react'
+import { ArrowRight, Building2, Search } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import ProvvenWordmark from '@/components/ui/ProvvenWordmark'
 import { cn } from '@/lib/utils'
-import { SITE_SEO } from '@/lib/site-seo'
-import { GOLD_CTA, headingText, mutedText, paperBand, LandingContainer, SealDivider } from './landing-shared'
+import {
+  AudienceDoorButton,
+  GOLD_CTA,
+  headingText,
+  mutedText,
+  paperBand,
+  LandingContainer,
+  SealDivider,
+} from './landing-shared'
 
 interface FinalCtaSectionProps {
   isDark: boolean
-  isAuthenticated: boolean
+  /** Opens the driver / employer chooser */
   onLogIn: () => void
-  onForEmployers: () => void
+  onBrowseJobs: () => void
+  onFindDrivers: () => void
 }
 
-export default function FinalCtaSection({
-  isDark,
-  isAuthenticated,
-  onLogIn,
-  onForEmployers,
-}: FinalCtaSectionProps) {
-  const primaryLabel = isAuthenticated ? 'Go to your hub' : 'Log in'
-
+export default function FinalCtaSection({ isDark, onLogIn, onBrowseJobs, onFindDrivers }: FinalCtaSectionProps) {
   return (
     <section className={cn('py-24 sm:py-32', paperBand(isDark))}>
       <LandingContainer className='max-w-3xl text-center'>
@@ -40,34 +41,35 @@ export default function FinalCtaSection({
               headingText(isDark),
             )}
           >
-            Your DOT application.
+            One DOT application.
             <br />
-            Done once.
+            Both sides of the hire.
           </h2>
           <p
             className={cn('reveal-item mx-auto mt-6 max-w-xl text-base leading-relaxed sm:text-lg', mutedText(isDark))}
             style={{ transitionDelay: '120ms' }}
           >
-            Free for drivers. Share the same file with the next employer. {SITE_SEO.resumeNote}
+            Free for drivers. A company account for employers. The driver fills the file once and
+            the employer hires from it.
           </p>
 
           <div
-            className='reveal-item mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center'
+            className='reveal-item mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row'
             style={{ transitionDelay: '220ms' }}
           >
             <Button
               variant='primary'
               size='lg'
               onClick={onLogIn}
-              className={cn('group h-auto rounded-xl px-8 py-4 text-base', GOLD_CTA)}
+              className={cn('group h-auto rounded-xl px-7 py-4 text-base', GOLD_CTA)}
             >
-              {primaryLabel}
+              Log in or sign up
               <ArrowRight className='h-5 w-5 transition-transform group-hover:translate-x-1' />
             </Button>
-            <Button variant='secondary' size='lg' onClick={onForEmployers} className='h-auto rounded-xl px-8 py-4 text-base'>
-              <Building2 className='h-4 w-4' />
-              I&rsquo;m hiring
-            </Button>
+            <div className='grid grid-cols-2 gap-3'>
+              <AudienceDoorButton audience='Drivers' label='Browse jobs' icon={Search} onClick={onBrowseJobs} />
+              <AudienceDoorButton audience='Employers' label='Find drivers' icon={Building2} onClick={onFindDrivers} />
+            </div>
           </div>
 
           <p

@@ -3,34 +3,38 @@
 /**
  * Provven marketing landing page — composition only.
  *
- * Story: Hero (DOT application) → Fill it once → Resume band → Why it
- * exists → How it works → Verify & disclose → Employers → Trust → Final CTA.
- * Each section owns one job; see README.md.
+ * Story: Hero (both sides named) → Two sides, one file → Why it exists →
+ * How it works → Fill it once (drivers) → Verify & disclose → Employers →
+ * Trust → Final CTA. Each section owns one job; see README.md.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import ProvvenWordmark from '@/components/ui/ProvvenWordmark'
+import EmployerAccessModal from '@/components/employer/EmployerAccessModal'
 import { SITE_LEGAL } from '@/lib/site-legal'
 import { SITE_SEO } from '@/lib/site-seo'
-import { LandingContainer, SealDivider, mutedText } from './landing-shared'
+import { LandingContainer, SealDivider, mutedText, type AccountSide } from './landing-shared'
 import HeroSection from './HeroSection'
+import AudienceSection from './AudienceSection'
 import CareerCardSection from './CareerCardSection'
-import ResumeBandSection from './ResumeBandSection'
 import ProblemSection from './ProblemSection'
 import HowItWorksSection from './HowItWorksSection'
 import DisclosureSection from './DisclosureSection'
 import EmployersSection from './EmployersSection'
 import TrustSection from './TrustSection'
 import FinalCtaSection from './FinalCtaSection'
+import LoginRoleModal from './LoginRoleModal'
 
 interface LandingPageProps {
-  isAuthenticated: boolean
-  /** One front door — /sign-in; role routes to candidate or employer hub */
-  onLogIn: () => void
+  /** /sign-in for the side the visitor picked. The hub is still decided by the account after auth. */
+  onLogIn: (side: AccountSide) => void
   /** Guest: open public Guided Mode (no account required to browse) */
-  onBrowseJobs?: () => void
+  onBrowseJobs: () => void
 }
+
+/** The two modals this page can open. Only one at a time. */
+type OpenDoor = 'login' | 'employer-access' | null
 
 /**
  * Scroll-reveal: containers marked `data-reveal` get a `revealed` class when
@@ -63,42 +67,47 @@ function useScrollReveal() {
   return containerRef
 }
 
-export default function LandingPage({
-  isAuthenticated,
-  onLogIn,
-  onBrowseJobs,
-}: LandingPageProps) {
+export default function LandingPage({ onLogIn, onBrowseJobs }: LandingPageProps) {
   // Marketing page is a brand object, same as InkBand — always navy / paper.
   // Following app theme made paper bands midnight (`#152a42`) on iPhones that
   // already use dark mode in the hub, so the whole homepage read as one slab.
   const isDark = false
   const revealRef = useScrollReveal()
 
-  const scrollToEmployers = () => {
-    document.getElementById('employers')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  // Local on purpose: the modals render here and the sections only get
+  // callbacks. Nothing outside the landing page reads which one is open.
+  const [openDoor, setOpenDoor] = useState<OpenDoor>(null)
+  const openLogIn = () => setOpenDoor('login')
+  // "Find drivers" is the company access form, never a list of drivers.
+  const openEmployerAccess = () => setOpenDoor('employer-access')
+  const closeDoor = () => setOpenDoor(null)
 
   return (
     <div ref={revealRef} className='relative z-10 isolate bg-[#f3f4f5]'>
-      <HeroSection
-        isAuthenticated={isAuthenticated}
+      <HeroSection onLogIn={openLogIn} onBrowseJobs={onBrowseJobs} onFindDrivers={openEmployerAccess} />
+      <AudienceSection
+        isDark={isDark}
         onLogIn={onLogIn}
-        onForEmployers={scrollToEmployers}
         onBrowseJobs={onBrowseJobs}
+        onFindDrivers={openEmployerAccess}
       />
-      <CareerCardSection isDark={isDark} />
-      <ResumeBandSection isDark={isDark} />
       <ProblemSection isDark={isDark} />
       <HowItWorksSection isDark={isDark} />
+      <CareerCardSection isDark={isDark} />
       <DisclosureSection />
-      <EmployersSection isDark={isDark} onLogIn={onLogIn} />
+      <EmployersSection isDark={isDark} onLogIn={() => onLogIn('employer')} onFindDrivers={openEmployerAccess} />
       <TrustSection />
       <FinalCtaSection
         isDark={isDark}
-        isAuthenticated={isAuthenticated}
-        onLogIn={onLogIn}
-        onForEmployers={scrollToEmployers}
+        onLogIn={openLogIn}
+        onBrowseJobs={onBrowseJobs}
+        onFindDrivers={openEmployerAccess}
       />
+
+      {openDoor === 'login' && (
+        <LoginRoleModal onClose={closeDoor} onLogIn={onLogIn} onEmployerAccess={openEmployerAccess} />
+      )}
+      {openDoor === 'employer-access' && <EmployerAccessModal onClose={closeDoor} />}
 
       {/* Footer — the page closes on the seal */}
       <footer className='pb-10'>
@@ -126,7 +135,7 @@ export default function LandingPage({
               </a>
             </nav>
             <p className={`text-[11px] ${mutedText(isDark)}`}>
-              © {new Date().getFullYear()} Provven · Your DOT application, done once · Built on Midnight
+              © {new Date().getFullYear()} Provven · One DOT application for drivers and employers · Built on Midnight
             </p>
             {SITE_LEGAL.mailingAddress ? (
               <p className={`text-[11px] ${mutedText(isDark)}`}>{SITE_LEGAL.mailingAddress}</p>

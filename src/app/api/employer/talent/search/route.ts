@@ -3,6 +3,7 @@ import { getStormUserIdFromRequest } from '@/lib/auth-session'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { getBlockDefinition } from '@/lib/block-registry'
 import { releasesDriverIdentifiers, toCompanyAccountTier } from '@/lib/company-account-tier'
+import { COMPANY_NOT_APPROVED_ERROR, isApprovedCompanyStatus } from '@/lib/employer-company-access'
 
 /**
  * GET /api/employer/talent/search
@@ -104,12 +105,18 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const { data: companyTierRow } = await supabase
+    const { data: companyRow } = await supabase
       .from('companies')
-      .select('account_tier')
+      .select('account_tier, status')
       .eq('id', companyId)
       .maybeSingle()
-    const releaseIdentifiers = releasesDriverIdentifiers(toCompanyAccountTier(companyTierRow?.account_tier))
+
+    // The hub hides search from a pending company, but that is only the screen.
+    // This is the check that actually keeps an unapproved company out of the pool.
+    if (!companyRow || !isApprovedCompanyStatus(companyRow.status)) {
+      return NextResponse.json({ error: COMPANY_NOT_APPROVED_ERROR }, { status: 403 })
+    }
+    const releaseIdentifiers = releasesDriverIdentifiers(toCompanyAccountTier(companyRow.account_tier))
 
     // Validate minExperience to avoid passing NaN
     const minExpNum = minExperience ? parseInt(minExperience, 10) : null

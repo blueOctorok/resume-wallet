@@ -18,6 +18,7 @@ import type { AdminTabProps, AdminCompany, CompanyMember } from '@/components/ad
 import { getEmployerBlockDefinition } from '@/lib/employer-block-registry'
 import { getDisplayRole, INVITEABLE_ROLES } from '@/lib/employer-roles'
 import InviteShareLink from '@/components/ui/InviteShareLink'
+import FmcsaCheckLine from '@/components/admin/FmcsaCheckLine'
 
 interface CompaniesTabProps extends AdminTabProps {
   onCreateCompany: () => void
@@ -278,6 +279,7 @@ export default function CompaniesTab({
                   {company.dotNumber && (
                     <p className='text-xs text-gray-500'>DOT: {company.dotNumber}</p>
                   )}
+                  {company.fmcsa && <FmcsaCheckLine check={company.fmcsa} />}
                 </div>
                 <div className='flex flex-col items-end gap-1'>
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${

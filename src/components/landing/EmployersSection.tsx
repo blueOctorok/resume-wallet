@@ -5,11 +5,9 @@
  * Resume-format comparison sits behind that.
  */
 
-import { useState } from 'react'
 import { ArrowRight, BadgeCheck, ClipboardList, FileSignature, Gauge, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GOLD_CTA, headingText, mutedText, paperBand, LandingContainer, SectionHeader } from './landing-shared'
-import EmployerAccessModal from '@/components/employer/EmployerAccessModal'
 
 const POINTS = [
   {
@@ -89,12 +87,13 @@ function RequestMock({ isDark }: { isDark: boolean }) {
 
 interface EmployersSectionProps {
   isDark: boolean
-  /** Existing members — /sign-in?intent=login (not self-serve signup) */
+  /** Existing members — employer sign-in, not self-serve signup */
   onLogIn: () => void
+  /** New companies — the access form, owned by LandingPage */
+  onFindDrivers: () => void
 }
 
-export default function EmployersSection({ isDark, onLogIn }: EmployersSectionProps) {
-  const [showAccess, setShowAccess] = useState(false)
+export default function EmployersSection({ isDark, onLogIn, onFindDrivers }: EmployersSectionProps) {
   return (
     <section
       id='employers'
@@ -130,7 +129,7 @@ export default function EmployersSection({ isDark, onLogIn }: EmployersSectionPr
             <div className='reveal-item mt-9' style={{ transitionDelay: '260ms' }}>
               <button
                 type='button'
-                onClick={() => setShowAccess(true)}
+                onClick={onFindDrivers}
                 className={cn(
                   'group inline-flex h-auto items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-base font-semibold transition-all duration-200',
                   GOLD_CTA,
@@ -163,7 +162,6 @@ export default function EmployersSection({ isDark, onLogIn }: EmployersSectionPr
           </div>
         </div>
       </LandingContainer>
-      {showAccess && <EmployerAccessModal onClose={() => setShowAccess(false)} />}
     </section>
   )
 }

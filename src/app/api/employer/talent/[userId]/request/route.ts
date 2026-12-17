@@ -5,6 +5,7 @@ import { sendCandidateRequestNotification } from '@/lib/send-admin-notification'
 import { createNotification } from '@/lib/create-notification'
 import { getBlockDefinition } from '@/lib/block-registry'
 import { ensureHubBlockInstalled } from '@/lib/ensure-hub-blocks-psp-mvr-bundle'
+import { COMPANY_NOT_APPROVED_ERROR, isApprovedCompanyStatus } from '@/lib/employer-company-access'
 
 /**
  * POST /api/employer/talent/[userId]/request
@@ -98,14 +99,19 @@ export async function POST(
       )
     }
 
-    // Get company name for email notification
+    // Company name for the email, and status so an unapproved company can't
+    // message a driver by calling this route directly.
     const { data: company } = await supabase
       .from('companies')
-      .select('company_name')
+      .select('company_name, status')
       .eq('id', companyId)
       .single()
 
-    const companyName = company?.company_name || 'A company'
+    if (!company || !isApprovedCompanyStatus(company.status)) {
+      return NextResponse.json({ error: COMPANY_NOT_APPROVED_ERROR }, { status: 403 })
+    }
+
+    const companyName = company.company_name || 'A company'
 
     // Verify candidate exists
     const { data: candidate } = await supabase

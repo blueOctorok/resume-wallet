@@ -264,7 +264,9 @@ Full layout for non-engineers: `docs/provven-access-model.pdf` (shareable, gener
 
 **Discoverability default flipped 2026-10-07.** Migration 112 left post-cutover sign-ups hidden until they opted in. Migration 115 defaults `discoverable_to_employers` on and backfills the unanswered hidden rows, so a self-serve candidate shows in every employer hub, Pace included. Explicit "Hide me" still removes them. Apply `115_discoverable_by_default.sql`.
 
-**Open from the 2026-10-06 review:** admin approval is the only gate between a work email and the pool. Middle ground not built yet: pending companies see counts + blurred cards, contact actions unlock on approval. Also, `/api/employer/talent/search` does not check `companies.status` — only the UI hides search while pending.
+**Open from the 2026-10-06 review:** admin approval is the only gate between a work email and the pool. Middle ground not built yet: pending companies see counts + blurred cards, contact actions unlock on approval.
+
+**Company approval is enforced on the server (2026-12-17).** Search, open a driver's card, request, and recruit return 403 unless `companies.status` is `active` (`isCompanyApproved` in `employer-company-access.ts`). Sign-up takes an optional USDOT number and the admin Companies tab shows the live FMCSA record for pending companies (`fmcsa-carriers.ts`, needs `FMCSA_WEBKEY`). The FMCSA record is evidence for the reviewer, never an automatic approval. **Still open:** the invite routes do not check status; hide drivers from their current employer; anonymous preview for pending companies; send an unknown email on the employer sign-in screen to the access form.
 
 **Deliberately NOT building:** a third portal/role, anonymous or email-gated candidate browsing, blurred candidate rows, any MVR/PSP exposure on public links. Related future work: link-scoped `public` audience for `disclosure_preferences` (extends Phase 2 selective disclosure to anonymous viewers) and the cold public verify page (DEC-2026-06-003) — both out of scope for this track.
 

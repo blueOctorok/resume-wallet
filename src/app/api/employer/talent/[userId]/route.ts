@@ -11,7 +11,12 @@ import { listVerifiedCredentialFactsForEmployer } from '@/lib/employer-credentia
 import { resolveCompanyDqForCandidate } from '@/lib/dq-file-load'
 import { releasesDriverIdentifiers, toCompanyAccountTier } from '@/lib/company-account-tier'
 import { consentFormDataForEmployer } from '@/lib/employer-pii'
-import { companyCanViewDotApplication, hasEmployerCandidateRelationship } from '@/lib/employer-company-access'
+import {
+  COMPANY_NOT_APPROVED_ERROR,
+  companyCanViewDotApplication,
+  hasEmployerCandidateRelationship,
+  isCompanyApproved,
+} from '@/lib/employer-company-access'
 import type { MvrData, PspData } from '@/types/career-card'
 
 /**
@@ -59,6 +64,9 @@ export async function GET(
 
     if (!companyId) {
       return NextResponse.json({ error: 'No company access' }, { status: 403 })
+    }
+    if (!(await isCompanyApproved(supabase, companyId))) {
+      return NextResponse.json({ error: COMPANY_NOT_APPROVED_ERROR }, { status: 403 })
     }
 
     // Invite-only / DQ-engaged drivers may not have a materialized career_cards

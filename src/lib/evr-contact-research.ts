@@ -19,6 +19,12 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ANTHROPIC_MODEL_HAIKU } from '@/lib/anthropic-models'
+import {
+  FMCSA_BASE,
+  extractCarriers,
+  formatCarrierAddress,
+  type QcCarrier,
+} from '@/lib/fmcsa-carriers'
 
 export interface FmcsaCarrierMatch {
   dotNumber: number
@@ -45,21 +51,7 @@ export interface EvrContactResearch {
   sources: string[]
 }
 
-// ── FMCSA QCMobile ──────────────────────────────────────────────────────────
-
-const FMCSA_BASE = 'https://mobile.fmcsa.dot.gov/qc/services'
-
-/** Shape of one carrier object inside QCMobile's `content` payload (fields we use). */
-interface QcCarrier {
-  dotNumber?: number | string
-  legalName?: string | null
-  dbaName?: string | null
-  telephone?: string | null
-  phyStreet?: string | null
-  phyCity?: string | null
-  phyState?: string | null
-  phyZipcode?: string | null
-}
+// ── FMCSA QCMobile (name search; the shared pieces live in fmcsa-carriers.ts) ──
 
 const NOISE_TOKENS = new Set(['inc', 'llc', 'corp', 'co', 'company', 'the', 'of', 'and', 'ltd', 'lp'])
 
@@ -85,28 +77,16 @@ function toMatch(c: QcCarrier, query: string): FmcsaCarrierMatch | null {
   const dot = Number(c.dotNumber)
   const legal = c.legalName?.trim()
   if (!dot || !legal) return null
-  const addressParts = [c.phyStreet, [c.phyCity, c.phyState].filter(Boolean).join(', '), c.phyZipcode]
-    .map((p) => (p ?? '').toString().trim())
-    .filter(Boolean)
   const best = Math.max(scoreName(query, legal), c.dbaName ? scoreName(query, c.dbaName) : 0)
   return {
     dotNumber: dot,
     legalName: legal,
     dbaName: c.dbaName?.trim() || null,
     phone: c.telephone?.trim() || null,
-    address: addressParts.length ? addressParts.join(' · ') : null,
+    address: formatCarrierAddress(c),
     state: c.phyState?.trim() || null,
     matchScore: Number(best.toFixed(2)),
   }
-}
-
-/** QCMobile wraps results as `{ content: [{ carrier }] }` for searches and `{ content: { carrier } }` for a single DOT. */
-function extractCarriers(payload: unknown): QcCarrier[] {
-  const content = (payload as { content?: unknown })?.content
-  const items = Array.isArray(content) ? content : content ? [content] : []
-  return items
-    .map((item) => (item as { carrier?: QcCarrier })?.carrier ?? (item as QcCarrier))
-    .filter((c): c is QcCarrier => Boolean(c && typeof c === 'object'))
 }
 
 export async function lookupFmcsaCarriers(

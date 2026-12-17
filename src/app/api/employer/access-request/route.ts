@@ -13,6 +13,7 @@ import { EV_EMPLOYER_TERMS } from '@/lib/ev-consent-documents'
 import { getRequestMeta, hashEvDocument } from '@/lib/ev-share'
 import { isTestCarrierInbox, isTestSuperuserEmail, testCarrierAlias } from '@/lib/test-superuser'
 import { sendSignInCode } from '@/lib/send-signin-code'
+import { normalizeDotNumber } from '@/lib/fmcsa-carriers'
 
 /**
  * POST /api/employer/access-request
@@ -24,6 +25,9 @@ import { sendSignInCode } from '@/lib/send-signin-code'
  *   - Domain already on a company's allowlist → rejected (409), team admins
  *     emailed. One company per work domain.
  *   - shareToken optional: homepage door omits it (signup_source homepage).
+ *   - dotNumber optional: saved on the company. Admin sees the matching FMCSA
+ *     record next to the Approve button. It never approves anything by itself —
+ *     DOT numbers are public, so typing one proves nothing.
  */
 /** Code-only email, then the modal collects the digits. No second trip to Log in. */
 async function sendCode(admin: SupabaseClient, email: string, companyName: string) {
@@ -115,9 +119,18 @@ export async function POST(request: NextRequest) {
     const email = String(body.email ?? '').trim().toLowerCase()
     const shareToken = String(body.shareToken ?? '').trim() || null
     const termsAccepted = body.termsAccepted === true
+    // Optional. Staffing agencies have no USDOT number, so blank is fine.
+    const dotNumberInput = String(body.dotNumber ?? '').trim()
+    const dotNumber = dotNumberInput ? normalizeDotNumber(dotNumberInput) : null
 
     if (!name || !companyName || !email || !email.includes('@')) {
       return NextResponse.json({ error: 'Name, company, and email are required' }, { status: 400 })
+    }
+    if (dotNumberInput && !dotNumber) {
+      return NextResponse.json(
+        { error: 'A USDOT number is up to 8 digits. Leave it blank if your company does not have one.' },
+        { status: 400 },
+      )
     }
     if (!termsAccepted) {
       return NextResponse.json({ error: 'Employer terms must be accepted' }, { status: 400 })
@@ -205,6 +218,7 @@ export async function POST(request: NextRequest) {
       .from('companies')
       .insert({
         company_name: companyName,
+        dot_number: dotNumber,
         designated_owner_email: ownerEmail,
         // Don't write gmail.com onto the allowlist. Empty means this test
         // company has no domain rule; a real carrier still gets its work domain.
@@ -252,6 +266,7 @@ export async function POST(request: NextRequest) {
       companyName,
       ownerEmail,
       ownerWallet: shareToken ? 'card-funnel' : 'homepage',
+      dotNumber,
     })
 
     return sendCode(supabase, ownerEmail, companyName)
