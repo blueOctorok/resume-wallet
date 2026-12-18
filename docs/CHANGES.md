@@ -4,6 +4,14 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **Team invite link after sign-in** (2026-12-18)
+
+A coworker opening an invite she had already accepted saw a 410 in the console (`/api/employer/team/accept-invite?token=…`) and an "Invalid Invitation" page, then found herself signed in when she opened the app in a new tab.
+
+The invite page loads that URL before it knows whether a session exists. Her invite was accepted on 2026-10-12, so the server saw "already accepted" and "no session" and answered 410 ("already used"). Sign-in itself had worked. A 410 is now only for a signed-in person who is not the one who accepted. A signed-out visit gets `needsSignIn` and the page sends them to `/sign-in?next=/invite/…`. Not checked in a browser with her session.
+
+---
+
 ## **Database health scan** (2026-12-18)
 
 Read-only scan of the live Supabase database, followed by four approved fixes. **Migrations 135, 136, 137 and 138 were all applied to the live database on 2026-12-18.** The follow-up list is in `docs/PROJECT_ROADMAP.md` ("Database cleanup").

@@ -293,15 +293,26 @@ export async function GET(request: NextRequest) {
     }
 
     const sessionUserId = await getStormUserIdFromRequest(request)
-    const acceptedByYou = Boolean(invite.accepted_at && sessionUserId && invite.user_id === sessionUserId)
 
-    if (invite.accepted_at && !acceptedByYou) {
+    // The invite page fetches this before it checks the session. A returning
+    // teammate is signed out at that moment, so "already accepted" plus "no
+    // session" is "go sign in", not "this link is dead". A 410 here is only
+    // for a signed-in person who is not the one who accepted.
+    if (invite.accepted_at && !sessionUserId) {
+      return NextResponse.json({
+        success: true,
+        invite: { needsSignIn: true },
+      })
+    }
+
+    if (invite.accepted_at && invite.user_id !== sessionUserId) {
       return NextResponse.json(
         { error: 'This invitation has already been used.' },
         { status: 410 }
       )
     }
 
+    const acceptedByYou = Boolean(invite.accepted_at)
     // An accepted invite does not expire out from under its owner.
     const isExpired = !acceptedByYou && new Date(invite.invite_expires_at) < new Date()
 

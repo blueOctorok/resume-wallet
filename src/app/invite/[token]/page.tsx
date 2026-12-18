@@ -23,6 +23,8 @@ interface InviteData {
   isExpired: boolean
   /** Sign-in already accepted this invite for the current session user. */
   acceptedByYou: boolean
+  /** Accepted already, but this request had no session. Send them to sign-in. */
+  needsSignIn?: boolean
   company: {
     name: string
     logoUrl: string | null
@@ -196,6 +198,7 @@ function InviteActions({ invite, token, onAccepted, onError }: InviteActionsProp
 
 export default function InvitePage() {
   const params = useParams()
+  const router = useRouter()
   const token = params.token as string
   const { theme } = useTheme()
 
@@ -205,19 +208,27 @@ export default function InvitePage() {
   const [accepted, setAccepted] = useState(false)
 
   const fetchInvite = useCallback(async () => {
+    let redirecting = false
     try {
       setLoading(true)
       setError(null)
       const res = await fetch(`/api/employer/team/accept-invite?token=${token}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to load invitation')
+      // Keep the spinner up. The invite was already accepted; sign-in is the
+      // door, and this fetch ran before the page knew whether a session existed.
+      if (data.invite?.needsSignIn) {
+        redirecting = true
+        router.replace(`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`)
+        return
+      }
       setInvite(data.invite)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load invitation')
     } finally {
-      setLoading(false)
+      if (!redirecting) setLoading(false)
     }
-  }, [token])
+  }, [token, router])
 
   useEffect(() => {
     if (token) fetchInvite()
