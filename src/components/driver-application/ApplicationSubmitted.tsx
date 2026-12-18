@@ -4,27 +4,22 @@ import { isDotFormDark as isDarkTheme } from '@/lib/dot-form-paper'
 import { useTheme } from '@/contexts/ThemeContext'
 import { CheckCircle, FileText, Shield } from 'lucide-react'
 import Button from '@/components/ui/Button'
+import type { DriverApplicationType } from '@/lib/driver-application-type'
 
 interface ApplicationSubmittedProps {
   onNavigateToDashboard?: () => void
   onEdit?: () => void
-  /**
-   * @deprecated Legacy Base-era payload. Ignored for display (DEC-2026-07-001).
-   * Self-reported DOT apps are never "Verified on Blockchain."
-   */
-  blockchainData?: {
-    transactionHash: string
-    blockNumber: number
-    applicationId: number | null
-  } | null
+  applicationType: DriverApplicationType
 }
 
 const ApplicationSubmitted = ({
   onNavigateToDashboard,
   onEdit,
+  applicationType,
 }: ApplicationSubmittedProps) => {
   const { theme } = useTheme()
   const dark = isDarkTheme(theme)
+  const isDot = applicationType === 'dot'
 
   return (
     <div
@@ -48,7 +43,7 @@ const ApplicationSubmitted = ({
         </h1>
 
         <p className={`text-lg ${dark ? 'text-gray-300' : 'text-gray-600'}`}>
-          Your DOT pre-screen is saved. Issuer-backed fields (MVR, PSP, prior-employer
+          Your {isDot ? 'DOT pre-screen' : 'application'} is saved. Issuer-backed fields (MVR, PSP, prior-employer
           confirmations) raise your verified coverage — self-reported answers stay
           self-certified.
         </p>
@@ -75,7 +70,7 @@ const ApplicationSubmitted = ({
             </h3>
             <p className={`text-sm ${dark ? 'text-gray-300' : 'text-gray-600'}`}>
               No separate resume file was created — your career card Resume chip builds a
-              live packet from this DOT application (plus CDL / MVR). Open it anytime to
+              live packet from this {isDot ? 'DOT application' : 'application'} (plus CDL / MVR). Open it anytime to
               preview or download a PDF.
             </p>
           </div>

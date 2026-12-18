@@ -5,6 +5,7 @@ import { Loader2, AlertCircle, Download } from 'lucide-react'
 import Modal, { ModalHeader } from '@/components/ui/Modal'
 import Button from '@/components/ui/Button'
 import DotAppPreviewContent, { type DotAppPreviewData } from '@/components/career-card/DotAppPreviewContent'
+import { applicationTypeLabel, withheldIdentifierCopy } from '@/lib/driver-application-type'
 
 export interface DotAppPreviewModalProps {
   isOpen: boolean
@@ -114,7 +115,7 @@ export default function DotAppPreviewModal({
       panelClassName='!bg-[#fbf8f1] scrollbar-none overscroll-contain max-sm:!max-h-[calc(100dvh-2rem)]'
     >
       <ModalHeader
-        title='DOT Application'
+        title={previewData ? applicationTypeLabel(previewData.applicationType ?? 'dot') : 'Application'}
         subtitle={subtitle}
         onClose={onClose}
         paper={paper}
@@ -125,7 +126,7 @@ export default function DotAppPreviewModal({
             {isSelf
               ? 'Export your own copy. Nothing is withheld.'
               : previewData.redactedFields && previewData.redactedFields.length > 0
-                ? 'Export this copy. It carries your company name. Social Security number, date of birth, and street address stay off it.'
+                ? withheldIdentifierCopy(previewData.applicationType).download
                 : 'Export this copy. It carries your company name and the same details as this view.'}
           </p>
           <Button

@@ -203,6 +203,8 @@ Current state: `career-card-pdf.ts` generates a 2-page PDF (visual page + ATS te
 
 ## 🚧 Next Up — DQ File Completion (May–June 2026)
 
+> **Non-DOT application (2026-12-18) — built, migration 134 applied, not committed or deployed.** One application with a type (`driver_applications.application_type`); the driver picks DOT or non-DOT in a chooser and can switch. Non-DOT drops date of birth, SSN, address history, medical card, the disqualification questions, all of Section 2, the 10-year rule and the DOT acknowledgements. It never counts as the §391.21 item in the DQ file. DOT-only answers stay saved after a switch and are hidden on every read-only copy and PDF. Labels, the company withheld note, and an open DOT invite (the chooser is skipped) are in. **Open:** browser check; commit and deploy. Details in `docs/CHANGES.md`.
+
 > **Candidate product focus (2026-08-20):** drivers only. Login home = Career Card; **File** = DQ queue (page id still `build`). Non-driver tiles stay off File. Legacy developer routes may still exist in the shell for old deep-links — not part of the active surface. See `CHANGES.md` (“Hub mode renamed Build → File”).
 
 > **Candidate EV (2026-09-09):** Packet is 4-part driver authorization + 5-part Safety Performance History, transcribed from the boss's PDF (`CDL_Driver_DOT_Employment_Verification_Workflow_...pdf` → `docs/AUTH_FORM.md`). No drug/alcohol question block — page 2 Part 4 is "Other Safety Performance Information," Part 5 is "Records Holder Certification." Auth Part 2 can be submitted without contact info (employer-side research). DKIM still gates “verified.” Apply `109_evr_driver_send_declined.sql`.

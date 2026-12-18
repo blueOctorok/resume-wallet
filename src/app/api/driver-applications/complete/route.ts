@@ -8,9 +8,10 @@ import { hashJson } from '@/lib/hash-utils'
 import { loadSignatureNameAnchor } from '@/lib/load-signature-name-anchor'
 import { signatureFieldError } from '@/lib/signature-name-check'
 import { titleCaseForm1Names } from '@/lib/dot-application-format'
+import { applicationTypeLabel, normalizeApplicationType } from '@/lib/driver-application-type'
 
 /**
- * POST — final DOT application submit. Replaces the old `'use server'` submit
+ * POST — final application submit (DOT or non-DOT). Replaces the old `'use server'` submit
  * path, which was unauthenticated and broke whenever a long-lived tab called an
  * action id from a previous deploy. Idempotent: resubmitting the same data just
  * re-stamps the row.
@@ -22,10 +23,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
-    const { form1Data, form2Data, form3Data } = await request.json()
-    if (!form1Data || !form2Data || !form3Data) {
+    const body = await request.json()
+    const { form1Data, form2Data, form3Data } = body
+    const applicationType = normalizeApplicationType(body.applicationType)
+    // A non-DOT application has no Section 2 (driving record, accidents, drug and alcohol).
+    const missingSection =
+      !form1Data || !form3Data || (applicationType === 'dot' && !form2Data)
+    if (missingSection) {
       return NextResponse.json(
-        { error: 'All three application sections are required' },
+        { error: 'Every section of the application is required' },
         { status: 400 },
       )
     }
@@ -44,7 +50,7 @@ export async function POST(request: NextRequest) {
 
     const applicationData = await reprojectScreeningOntoApp(supabase, userId, {
       form1: titleCaseForm1Names(form1Data),
-      form2: form2Data,
+      form2: form2Data ?? null,
       form3: form3Data,
     })
     const applicationHash = await hashJson(applicationData)
@@ -53,13 +59,19 @@ export async function POST(request: NextRequest) {
       userId,
       applicationData,
       applicationHash,
+      applicationType,
     )
 
-    console.log(`[DOT COMPLETE] Application ${application.id} submitted for ${userId}`)
+    console.log(
+      `[DOT COMPLETE] ${applicationTypeLabel(applicationType)} ${application.id} submitted for ${userId}`,
+    )
 
     // Mark the company's open DOT invites completed. The driver sees the
     // confirmation page either way; this is what tells the employer the work is done.
-    await completeDotOutreachInvites(supabase, userId, application.id)
+    // A non-DOT application is not what a DOT invite asked for, so it leaves them open.
+    if (applicationType === 'dot') {
+      await completeDotOutreachInvites(supabase, userId, application.id)
+    }
 
     return NextResponse.json({
       success: true,

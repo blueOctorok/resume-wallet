@@ -1,4 +1,5 @@
 import { getBlockDefinition } from '@/lib/block-registry'
+import { parseApplicationType } from '@/lib/driver-application-type'
 import { SITE_RESUME_ROLES } from '@/lib/resume-source-role'
 import {
   getCdlData,
@@ -693,7 +694,7 @@ async function fetchDotAppData(supabase: SupabaseClient, userId: string): Promis
   const { data } = await supabase
     .from('driver_applications')
     .select(
-      'id, verification_status, is_complete, created_at, updated_at, blockchain_tx_hash, application_data',
+      'id, application_type, verification_status, is_complete, created_at, updated_at, blockchain_tx_hash, application_data',
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
@@ -716,6 +717,7 @@ async function fetchDotAppData(supabase: SupabaseClient, userId: string): Promis
     id: data.id,
     status: data.verification_status,
     isComplete: data.is_complete,
+    applicationType: parseApplicationType(data.application_type),
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     blockchainTxHash: data.blockchain_tx_hash,

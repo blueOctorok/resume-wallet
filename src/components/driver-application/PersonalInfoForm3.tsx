@@ -28,6 +28,7 @@ import {
   type SignatureNameAnchor,
 } from '@/lib/signature-name-check'
 import { DOT_SIGNATURE_DISCLAIMER } from '@/lib/dot-signature-disclaimer'
+import type { DriverApplicationType } from '@/lib/driver-application-type'
 
 // History entry types
 type HistoryEntryType = 'employment' | 'unemployment' | 'school' | 'drivingSchool' | 'military'
@@ -104,6 +105,21 @@ const HISTORY_SECTIONS: Array<{
   },
 ]
 
+// Non-DOT wording for the sections above. There is no 10-year rule to point
+// at, and "school" means any school — CDL training is not assumed.
+const NON_DOT_SECTION_COPY: Partial<
+  Record<HistoryGroup, Partial<Pick<(typeof HISTORY_SECTIONS)[number], 'label' | 'description' | 'addActions'>>>
+> = {
+  employment: { description: 'Your jobs or contract positions — start with your most recent.' },
+  drivingSchool: {
+    label: 'School',
+    description: 'Add a school or training program if you want an employer to see it.',
+    addActions: [{ type: 'school', label: 'Add school' }],
+  },
+  unemployment: { description: 'Time between jobs — only dates are needed.' },
+  military: { description: 'Branch, dates, and role.' },
+}
+
 // Which section an entry renders under. Shared with the date sort so the form,
 // the saved application, and the preview agree.
 const entryGroupOf = historyGroupOf
@@ -168,6 +184,12 @@ interface PersonalInfoForm3Props {
   onSaveProgress?: () => Promise<boolean | undefined>
   /** Active attestations for honesty-tier badge upgrades on EVR rows */
   attestations?: AttestationBadgeSummary[]
+  /**
+   * `non_dot` hides what only the DOT rules ask for: the 10-year history
+   * requirement, the per-job FMCSR questions, and every acknowledgement on the
+   * signature step. One job and a signature are enough to submit.
+   */
+  applicationType?: DriverApplicationType
 }
 
 export default function PersonalInfoForm3({
@@ -177,8 +199,15 @@ export default function PersonalInfoForm3({
   sessionUserId,
   onSaveProgress,
   attestations = [],
+  applicationType = 'dot',
 }: PersonalInfoForm3Props) {
   const { theme } = useTheme()
+  const isNonDot = applicationType === 'non_dot'
+  const historySections = isNonDot
+    ? HISTORY_SECTIONS.map((section) => ({ ...section, ...NON_DOT_SECTION_COPY[section.group] }))
+    : HISTORY_SECTIONS
+  // DOT error messages cite the rule; a non-DOT application has no rule to cite.
+  const withRule = (message: string, rule: string) => (isNonDot ? message : `${message} (${rule})`)
   const { requestHelp } = useAssistantBridge()
   const [currentStep, setCurrentStep] = useState(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -557,25 +586,26 @@ export default function PersonalInfoForm3({
         // Validate employer details ONLY for actual employers (not unemployment/school/military)
         if (!isUnemploymentEntry && !isSchoolEntry && !isMilitaryEntry) {
           if (!employer.name.trim())
-            newErrors[`employer${index}Name`] = 'Employer name is required (DOT § 383.35)'
+            newErrors[`employer${index}Name`] = withRule('Employer name is required', 'DOT § 383.35')
           if (!employer.address.trim()) {
             if (index < 3) {
-              newErrors[`employer${index}Address`] = 'Employer address is required for verification (DOT § 383.35)'
+              newErrors[`employer${index}Address`] = withRule('Employer address is required for verification', 'DOT § 383.35')
             } else {
-              newErrors[`employer${index}Address`] = 'Employer address is required (DOT § 383.35)'
+              newErrors[`employer${index}Address`] = withRule('Employer address is required', 'DOT § 383.35')
             }
           }
           if (!employer.fromDate)
-            newErrors[`employer${index}FromDate`] = 'Start date is required (DOT § 383.35)'
+            newErrors[`employer${index}FromDate`] = withRule('Start date is required', 'DOT § 383.35')
           if (!employer.toDate)
-            newErrors[`employer${index}ToDate`] = 'End date is required (DOT § 383.35)'
+            newErrors[`employer${index}ToDate`] = withRule('End date is required', 'DOT § 383.35')
           // Only require reason for leaving for PAST jobs (not current employment with "Present")
           const isCurrentJob = employer.toDate?.toLowerCase() === 'present'
           if (!isCurrentJob && !employer.reasonForLeaving.trim())
-            newErrors[`employer${index}Reason`] = 'Reason for leaving is required (DOT § 383.35(c)(3))'
-          if (!employer.subjectToFMCSR)
+            newErrors[`employer${index}Reason`] = withRule('Reason for leaving is required', 'DOT § 383.35(c)(3)')
+          // The two FMCSR questions are only asked on a DOT application.
+          if (!isNonDot && !employer.subjectToFMCSR)
             newErrors[`employer${index}FMCSR`] = 'Please specify FMCSR compliance'
-          if (!employer.safetySensitiveFunction)
+          if (!isNonDot && !employer.safetySensitiveFunction)
             newErrors[`employer${index}Safety`] = 'Please specify safety-sensitive function'
         } else if (isUnemploymentEntry) {
           // Unemployment periods only need dates
@@ -641,7 +671,9 @@ export default function PersonalInfoForm3({
       )
       const isCoveredToPresent = hasCurrentUnemployment || hasCurrentEmployment
       
-      if (totalYearsCovered < YEARS_REQUIRED - TOLERANCE) {
+      // A non-DOT application has no history length to meet. The Employment
+      // section always holds one card, so one filled-in job is the minimum.
+      if (!isNonDot && totalYearsCovered < YEARS_REQUIRED - TOLERANCE) {
         // Find most recent end date to give better guidance
         let mostRecentEnd = ''
         formData.employers.forEach(emp => {
@@ -681,6 +713,10 @@ export default function PersonalInfoForm3({
       if (printedError) newErrors.applicantNamePrinted = printedError
       if (!formData.signatureDate)
         newErrors.signatureDate = 'Signature date is required'
+    }
+
+    // 391.21(d) / 391.23 acknowledgements, road test, and FCRA receipt — DOT only.
+    if (step === 2 && !isNonDot) {
       if (!formData.safetyPerformanceHistoryAcknowledgement) {
         newErrors.safetyPerformanceHistoryAcknowledgement =
           'You must acknowledge the safety performance history investigation (49 CFR 391.21(d)).'
@@ -1053,285 +1089,290 @@ export default function PersonalInfoForm3({
         >
           EMPLOYMENT HISTORY
         </h2>
-        <div
-          className={`p-4 rounded-lg border-2 ${
-            isDarkTheme(theme)
-              ? 'rounded-xl border border-gray-700/50 bg-gray-700/30'
-              : 'rounded-xl border border-gray-200 bg-gray-50/80'
-          }`}
-        >
-          <p
-            className={`text-sm font-semibold mb-2 ${isDarkTheme(theme) ? 'text-white' : 'text-gray-900'}`}
-          >
-            ⚠️ DOT § 383.35 - 10-Year Employment History Requirement
-          </p>
-          <p
-            className={`text-sm ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
-          >
-            <strong>
-              Federal regulation requires 10 years of employment history:
-            </strong>
-          </p>
-          <ul
-            className={`text-sm mt-2 space-y-1 ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
-          >
-            <li>
-              • <strong>Last 3 years:</strong> Must be verified by employers
-              (complete contact info and address required)
-            </li>
-            <li>
-              • <strong>Years 4-10:</strong> Self-reported (employers will not
-              be contacted for verification)
-            </li>
-            <li>• <strong>Required for each employer:</strong> Name, address, dates, reason for leaving (DOT § 383.35(c))</li>
-            <li>• Any gaps in employment over 1 month must be explained</li>
-          </ul>
-        </div>
-        {/* Years Covered Indicator - shows real-time progress */}
-        {(() => {
-          const calculateYearsCovered = () => {
-            let totalYears = 0
-            const today = new Date()
-            const tenYearsAgo = new Date(today.getFullYear() - 10, today.getMonth(), today.getDate())
+        {/* DOT only — the 10-year rule, the live "years covered" count, and its error */}
+        {!isNonDot && (
+          <>
+            <div
+              className={`p-4 rounded-lg border-2 ${
+                isDarkTheme(theme)
+                  ? 'rounded-xl border border-gray-700/50 bg-gray-700/30'
+                  : 'rounded-xl border border-gray-200 bg-gray-50/80'
+              }`}
+            >
+              <p
+                className={`text-sm font-semibold mb-2 ${isDarkTheme(theme) ? 'text-white' : 'text-gray-900'}`}
+              >
+                ⚠️ DOT § 383.35 - 10-Year Employment History Requirement
+              </p>
+              <p
+                className={`text-sm ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
+              >
+                <strong>
+                  Federal regulation requires 10 years of employment history:
+                </strong>
+              </p>
+              <ul
+                className={`text-sm mt-2 space-y-1 ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
+              >
+                <li>
+                  • <strong>Last 3 years:</strong> Must be verified by employers
+                  (complete contact info and address required)
+                </li>
+                <li>
+                  • <strong>Years 4-10:</strong> Self-reported (employers will not
+                  be contacted for verification)
+                </li>
+                <li>• <strong>Required for each employer:</strong> Name, address, dates, reason for leaving (DOT § 383.35(c))</li>
+                <li>• Any gaps in employment over 1 month must be explained</li>
+              </ul>
+            </div>
+            {/* Years Covered Indicator - shows real-time progress */}
+            {(() => {
+              const calculateYearsCovered = () => {
+                let totalYears = 0
+                const today = new Date()
+                const tenYearsAgo = new Date(today.getFullYear() - 10, today.getMonth(), today.getDate())
             
-            // Helper to get last day of month
-            const getLastDayOfMonth = (year: number, month: number) => {
-              return new Date(year, month + 1, 0)
-            }
-            
-            // Parse dates - handles multiple formats for robustness
-            // isEndDate: when true, uses last day of month (e.g., "12/2024" → Dec 31, 2024)
-            const parseDate = (dateStr: string, isEndDate = false): Date | null => {
-              if (!dateStr || dateStr.toLowerCase() === 'present') return today
-              const trimmed = dateStr.trim()
-              
-              // Try MM/YYYY or MM/YY format (with slash)
-              const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{2,4})$/)
-              if (slashMatch) {
-                const month = parseInt(slashMatch[1]) - 1 // 0-indexed
-                let year = parseInt(slashMatch[2])
-                if (year < 100) year = year < 50 ? 2000 + year : 1900 + year
-                if (month >= 0 && month < 12) {
-                  return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
+                // Helper to get last day of month
+                const getLastDayOfMonth = (year: number, month: number) => {
+                  return new Date(year, month + 1, 0)
                 }
-              }
-              
-              // Try MM-YYYY or MM-YY format (with dash)
-              const dashMatch = trimmed.match(/^(\d{1,2})-(\d{2,4})$/)
-              if (dashMatch) {
-                const month = parseInt(dashMatch[1]) - 1
-                let year = parseInt(dashMatch[2])
-                if (year < 100) year = year < 50 ? 2000 + year : 1900 + year
-                if (month >= 0 && month < 12) {
-                  return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
-                }
-              }
-              
-              // Try YYYY-MM or YYYY/MM format (reversed)
-              const reversedMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})$/)
-              if (reversedMatch) {
-                const year = parseInt(reversedMatch[1])
-                const month = parseInt(reversedMatch[2]) - 1
-                if (month >= 0 && month < 12) {
-                  return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
-                }
-              }
-              
-              // Try full ISO format YYYY-MM-DD (exact day specified, use as-is)
-              const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
-              if (isoMatch) {
-                return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3]))
-              }
-              
-              // Final fallback to native Date parsing
-              const isoDate = new Date(trimmed)
-              return isNaN(isoDate.getTime()) ? null : isoDate
-            }
             
-            const employerBreakdown: string[] = []
-            
-            formData.employers.forEach((employer, idx) => {
-              // Unemployment periods COUNT toward the 10-year requirement (they're valid history)
-              if (!employer.fromDate || !employer.toDate) {
-                employerBreakdown.push(`#${idx + 1}: SKIP (missing dates: from="${employer.fromDate}" to="${employer.toDate}")`)
-                return
-              }
+                // Parse dates - handles multiple formats for robustness
+                // isEndDate: when true, uses last day of month (e.g., "12/2024" → Dec 31, 2024)
+                const parseDate = (dateStr: string, isEndDate = false): Date | null => {
+                  if (!dateStr || dateStr.toLowerCase() === 'present') return today
+                  const trimmed = dateStr.trim()
               
-              const fromDate = parseDate(employer.fromDate, false)
-              const toDate = parseDate(employer.toDate, true) // End dates use last day of month
-              
-              if (!fromDate || !toDate) {
-                employerBreakdown.push(`#${idx + 1}: SKIP (parse failed: from="${employer.fromDate}"→${fromDate}, to="${employer.toDate}"→${toDate})`)
-                return
-              }
-              
-              // Only count years within the 10-year window
-              const periodStart = fromDate > tenYearsAgo ? fromDate : tenYearsAgo
-              const periodEnd = toDate < today ? toDate : today
-              
-              if (periodStart > periodEnd) {
-                employerBreakdown.push(`#${idx + 1}: SKIP (outside window or invalid: ${employer.fromDate}-${employer.toDate})`)
-                return
-              }
-              
-              const years = (periodEnd.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
-              const addedYears = Math.max(0, years)
-              totalYears += addedYears
-              
-              const typeLabel = employer.isUnemployment ? 'Unemployment' : 'Employment'
-              employerBreakdown.push(`#${idx + 1}: +${addedYears.toFixed(2)}yr ${typeLabel} (${employer.fromDate} to ${employer.toDate})`)
-            })
-            
-            console.log('📊 [YEARS CALC] Today:', today.toLocaleDateString(), '10yr ago:', tenYearsAgo.toLocaleDateString())
-            console.log('📊 [YEARS CALC] Breakdown:', employerBreakdown)
-            console.log('📊 [YEARS CALC] TOTAL:', totalYears.toFixed(2), 'years')
-            
-            return totalYears
-          }
-          
-          const yearsCovered = calculateYearsCovered()
-          // Allow small tolerance (9.9+ counts as complete) to handle rounding
-          const isComplete = yearsCovered >= 9.9
-          
-          // Find the most recent end date (employment OR unemployment) to detect gaps
-          const today = new Date()
-          let mostRecentEndDate: Date | null = null
-          let totalHistoryYears = 0
-          let hasCurrentUnemployment = false
-          
-          // for..of (not forEach) so TS tracks the mostRecentEndDate assignment below
-          for (const emp of formData.employers) {
-            if (!emp.fromDate || !emp.toDate) continue
-            
-            // Parse dates to find total span and most recent end
-            const parseSimple = (dateStr: string) => {
-              if (!dateStr || dateStr.toLowerCase() === 'present') return today
-              const match = dateStr.trim().match(/^(\d{1,2})\/(\d{4})$/)
-              if (match) return new Date(parseInt(match[2]), parseInt(match[1]) - 1, 1)
-              return null
-            }
-            
-            const from = parseSimple(emp.fromDate)
-            const isPresent = emp.toDate.toLowerCase() === 'present'
-            const to = isPresent ? today : parseSimple(emp.toDate)
-            
-            // Track if currently unemployed (unemployment + "Present" or current month)
-            // Check both old flag (isUnemployment) and new type field for backwards compatibility
-            const isUnemploymentEntry = emp.isUnemployment || emp.type === 'unemployment'
-            if (isUnemploymentEntry && isPresent) {
-              hasCurrentUnemployment = true
-            }
-            
-            if (from && to) {
-              // Track total history span (both employment AND unemployment count)
-              const years = (to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
-              totalHistoryYears += Math.max(0, years)
-              
-              // Track most recent end date (employment OR unemployment)
-              if (!mostRecentEndDate || to > mostRecentEndDate) {
-                mostRecentEndDate = to
-              }
-            }
-          }
-          
-          // Check if there's a gap at the end (no coverage up to today)
-          // If currently unemployed, there's NO gap - they've accounted for present
-          const hasRecentGap = !hasCurrentUnemployment && mostRecentEndDate !== null && mostRecentEndDate < today
-          const gapMonths = hasRecentGap && mostRecentEndDate
-            ? Math.round((today.getTime() - mostRecentEndDate.getTime()) / (1000 * 60 * 60 * 24 * 30))
-            : 0
-          
-          // Format the gap period for display
-          const formatGapPeriod = () => {
-            if (!mostRecentEndDate || !hasRecentGap) return ''
-            const endMonth = mostRecentEndDate.getMonth() + 2 // Next month after end
-            const endYear = endMonth > 12 ? mostRecentEndDate.getFullYear() + 1 : mostRecentEndDate.getFullYear()
-            const adjustedMonth = endMonth > 12 ? endMonth - 12 : endMonth
-            return `${String(adjustedMonth).padStart(2, '0')}/${endYear} to Present`
-          }
-          
-          if (formData.employers.some(e => e.fromDate || e.toDate)) {
-            return (
-              <div className={`mt-4 p-4 rounded-lg border-2 ${
-                isComplete
-                  ? isDarkTheme(theme)
-                    ? 'bg-green-900/20 border-green-500/50'
-                    : 'bg-green-50 border-green-200'
-                  : isDarkTheme(theme)
-                    ? 'bg-yellow-900/20 border-yellow-500/50'
-                    : 'bg-yellow-50 border-yellow-200'
-              }`}>
-                {/* Show total history entered */}
-                <p className={`text-sm mb-2 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-600'}`}>
-                  📋 Employment history entered: <strong>{totalHistoryYears.toFixed(1)} years</strong>
-                </p>
-                
-                {/* Main status message */}
-                <p className={`text-sm font-medium ${
-                  isComplete
-                    ? isDarkTheme(theme) ? 'text-green-400' : 'text-green-800'
-                    : isDarkTheme(theme) ? 'text-yellow-400' : 'text-yellow-800'
-                }`}>
-                  {isComplete
-                    ? `✓ Requirement met! Last 10 years are accounted for.`
-                    : hasRecentGap && gapMonths > 0
-                      ? `⚠ Gap detected: Your most recent employment ends before today. Please account for ${formatGapPeriod()} (~${gapMonths} months).`
-                      : `⚠ ${yearsCovered.toFixed(1)} of 10 years covered within the required window.`
+                  // Try MM/YYYY or MM/YY format (with slash)
+                  const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{2,4})$/)
+                  if (slashMatch) {
+                    const month = parseInt(slashMatch[1]) - 1 // 0-indexed
+                    let year = parseInt(slashMatch[2])
+                    if (year < 100) year = year < 50 ? 2000 + year : 1900 + year
+                    if (month >= 0 && month < 12) {
+                      return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
+                    }
                   }
-                </p>
+              
+                  // Try MM-YYYY or MM-YY format (with dash)
+                  const dashMatch = trimmed.match(/^(\d{1,2})-(\d{2,4})$/)
+                  if (dashMatch) {
+                    const month = parseInt(dashMatch[1]) - 1
+                    let year = parseInt(dashMatch[2])
+                    if (year < 100) year = year < 50 ? 2000 + year : 1900 + year
+                    if (month >= 0 && month < 12) {
+                      return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
+                    }
+                  }
+              
+                  // Try YYYY-MM or YYYY/MM format (reversed)
+                  const reversedMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})$/)
+                  if (reversedMatch) {
+                    const year = parseInt(reversedMatch[1])
+                    const month = parseInt(reversedMatch[2]) - 1
+                    if (month >= 0 && month < 12) {
+                      return isEndDate ? getLastDayOfMonth(year, month) : new Date(year, month, 1)
+                    }
+                  }
+              
+                  // Try full ISO format YYYY-MM-DD (exact day specified, use as-is)
+                  const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+                  if (isoMatch) {
+                    return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3]))
+                  }
+              
+                  // Final fallback to native Date parsing
+                  const isoDate = new Date(trimmed)
+                  return isNaN(isoDate.getTime()) ? null : isoDate
+                }
+            
+                const employerBreakdown: string[] = []
+            
+                formData.employers.forEach((employer, idx) => {
+                  // Unemployment periods COUNT toward the 10-year requirement (they're valid history)
+                  if (!employer.fromDate || !employer.toDate) {
+                    employerBreakdown.push(`#${idx + 1}: SKIP (missing dates: from="${employer.fromDate}" to="${employer.toDate}")`)
+                    return
+                  }
+              
+                  const fromDate = parseDate(employer.fromDate, false)
+                  const toDate = parseDate(employer.toDate, true) // End dates use last day of month
+              
+                  if (!fromDate || !toDate) {
+                    employerBreakdown.push(`#${idx + 1}: SKIP (parse failed: from="${employer.fromDate}"→${fromDate}, to="${employer.toDate}"→${toDate})`)
+                    return
+                  }
+              
+                  // Only count years within the 10-year window
+                  const periodStart = fromDate > tenYearsAgo ? fromDate : tenYearsAgo
+                  const periodEnd = toDate < today ? toDate : today
+              
+                  if (periodStart > periodEnd) {
+                    employerBreakdown.push(`#${idx + 1}: SKIP (outside window or invalid: ${employer.fromDate}-${employer.toDate})`)
+                    return
+                  }
+              
+                  const years = (periodEnd.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
+                  const addedYears = Math.max(0, years)
+                  totalYears += addedYears
+              
+                  const typeLabel = employer.isUnemployment ? 'Unemployment' : 'Employment'
+                  employerBreakdown.push(`#${idx + 1}: +${addedYears.toFixed(2)}yr ${typeLabel} (${employer.fromDate} to ${employer.toDate})`)
+                })
+            
+                console.log('📊 [YEARS CALC] Today:', today.toLocaleDateString(), '10yr ago:', tenYearsAgo.toLocaleDateString())
+                console.log('📊 [YEARS CALC] Breakdown:', employerBreakdown)
+                console.log('📊 [YEARS CALC] TOTAL:', totalYears.toFixed(2), 'years')
+            
+                return totalYears
+              }
+          
+              const yearsCovered = calculateYearsCovered()
+              // Allow small tolerance (9.9+ counts as complete) to handle rounding
+              const isComplete = yearsCovered >= 9.9
+          
+              // Find the most recent end date (employment OR unemployment) to detect gaps
+              const today = new Date()
+              let mostRecentEndDate: Date | null = null
+              let totalHistoryYears = 0
+              let hasCurrentUnemployment = false
+          
+              // for..of (not forEach) so TS tracks the mostRecentEndDate assignment below
+              for (const emp of formData.employers) {
+                if (!emp.fromDate || !emp.toDate) continue
+            
+                // Parse dates to find total span and most recent end
+                const parseSimple = (dateStr: string) => {
+                  if (!dateStr || dateStr.toLowerCase() === 'present') return today
+                  const match = dateStr.trim().match(/^(\d{1,2})\/(\d{4})$/)
+                  if (match) return new Date(parseInt(match[2]), parseInt(match[1]) - 1, 1)
+                  return null
+                }
+            
+                const from = parseSimple(emp.fromDate)
+                const isPresent = emp.toDate.toLowerCase() === 'present'
+                const to = isPresent ? today : parseSimple(emp.toDate)
+            
+                // Track if currently unemployed (unemployment + "Present" or current month)
+                // Check both old flag (isUnemployment) and new type field for backwards compatibility
+                const isUnemploymentEntry = emp.isUnemployment || emp.type === 'unemployment'
+                if (isUnemploymentEntry && isPresent) {
+                  hasCurrentUnemployment = true
+                }
+            
+                if (from && to) {
+                  // Track total history span (both employment AND unemployment count)
+                  const years = (to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
+                  totalHistoryYears += Math.max(0, years)
+              
+                  // Track most recent end date (employment OR unemployment)
+                  if (!mostRecentEndDate || to > mostRecentEndDate) {
+                    mostRecentEndDate = to
+                  }
+                }
+              }
+          
+              // Check if there's a gap at the end (no coverage up to today)
+              // If currently unemployed, there's NO gap - they've accounted for present
+              const hasRecentGap = !hasCurrentUnemployment && mostRecentEndDate !== null && mostRecentEndDate < today
+              const gapMonths = hasRecentGap && mostRecentEndDate
+                ? Math.round((today.getTime() - mostRecentEndDate.getTime()) / (1000 * 60 * 60 * 24 * 30))
+                : 0
+          
+              // Format the gap period for display
+              const formatGapPeriod = () => {
+                if (!mostRecentEndDate || !hasRecentGap) return ''
+                const endMonth = mostRecentEndDate.getMonth() + 2 // Next month after end
+                const endYear = endMonth > 12 ? mostRecentEndDate.getFullYear() + 1 : mostRecentEndDate.getFullYear()
+                const adjustedMonth = endMonth > 12 ? endMonth - 12 : endMonth
+                return `${String(adjustedMonth).padStart(2, '0')}/${endYear} to Present`
+              }
+          
+              if (formData.employers.some(e => e.fromDate || e.toDate)) {
+                return (
+                  <div className={`mt-4 p-4 rounded-lg border-2 ${
+                    isComplete
+                      ? isDarkTheme(theme)
+                        ? 'bg-green-900/20 border-green-500/50'
+                        : 'bg-green-50 border-green-200'
+                      : isDarkTheme(theme)
+                        ? 'bg-yellow-900/20 border-yellow-500/50'
+                        : 'bg-yellow-50 border-yellow-200'
+                  }`}>
+                    {/* Show total history entered */}
+                    <p className={`text-sm mb-2 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-600'}`}>
+                      📋 Employment history entered: <strong>{totalHistoryYears.toFixed(1)} years</strong>
+                    </p>
                 
-                {/* Helpful hint for gaps */}
-                {!isComplete && hasRecentGap && (
-                  <p className={`text-xs mt-2 ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-500'}`}>
-                    💡 Tip: If you&apos;re still employed there, change the end date to &quot;Present&quot;. Otherwise, add your current status (new job, unemployment, etc.)
-                  </p>
-                )}
+                    {/* Main status message */}
+                    <p className={`text-sm font-medium ${
+                      isComplete
+                        ? isDarkTheme(theme) ? 'text-green-400' : 'text-green-800'
+                        : isDarkTheme(theme) ? 'text-yellow-400' : 'text-yellow-800'
+                    }`}>
+                      {isComplete
+                        ? `✓ Requirement met! Last 10 years are accounted for.`
+                        : hasRecentGap && gapMonths > 0
+                          ? `⚠ Gap detected: Your most recent employment ends before today. Please account for ${formatGapPeriod()} (~${gapMonths} months).`
+                          : `⚠ ${yearsCovered.toFixed(1)} of 10 years covered within the required window.`
+                      }
+                    </p>
                 
-                {/* Collapsible breakdown */}
-                <details className="mt-3">
-                  <summary className={`text-xs cursor-pointer ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-500'}`}>
-                    📋 Show detailed breakdown
-                  </summary>
-                  <div className={`text-xs mt-2 p-2 rounded ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-100'}`}>
-                    <p className="mb-2">The DOT requires documentation of the <strong>last 10 years</strong> leading up to today.</p>
-                    <ul className="space-y-1">
-                      {(formData.employers ?? []).map((emp, idx) => {
-                        if (!emp.fromDate || !emp.toDate) {
-                          return <li key={idx} className="text-orange-500">#{idx + 1}: ⚠ Missing dates</li>
-                        }
-                        if (emp.isUnemployment || emp.type === 'unemployment') {
-                          return (
-                            <li key={idx} className="text-blue-600 dark:text-blue-400">
-                              #{idx + 1}: ✓ Unemployment — {emp.fromDate} to {emp.toDate}
-                            </li>
-                          )
-                        }
-                        return (
-                          <li key={idx} className="text-green-600 dark:text-green-400">
-                            #{idx + 1}: ✓ {emp.name?.slice(0, 20) || 'Unnamed'} — {emp.fromDate} to {emp.toDate}
-                          </li>
-                        )
-                      })}
-                    </ul>
+                    {/* Helpful hint for gaps */}
+                    {!isComplete && hasRecentGap && (
+                      <p className={`text-xs mt-2 ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-500'}`}>
+                        💡 Tip: If you&apos;re still employed there, change the end date to &quot;Present&quot;. Otherwise, add your current status (new job, unemployment, etc.)
+                      </p>
+                    )}
+                
+                    {/* Collapsible breakdown */}
+                    <details className="mt-3">
+                      <summary className={`text-xs cursor-pointer ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-500'}`}>
+                        📋 Show detailed breakdown
+                      </summary>
+                      <div className={`text-xs mt-2 p-2 rounded ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                        <p className="mb-2">The DOT requires documentation of the <strong>last 10 years</strong> leading up to today.</p>
+                        <ul className="space-y-1">
+                          {(formData.employers ?? []).map((emp, idx) => {
+                            if (!emp.fromDate || !emp.toDate) {
+                              return <li key={idx} className="text-orange-500">#{idx + 1}: ⚠ Missing dates</li>
+                            }
+                            if (emp.isUnemployment || emp.type === 'unemployment') {
+                              return (
+                                <li key={idx} className="text-blue-600 dark:text-blue-400">
+                                  #{idx + 1}: ✓ Unemployment — {emp.fromDate} to {emp.toDate}
+                                </li>
+                              )
+                            }
+                            return (
+                              <li key={idx} className="text-green-600 dark:text-green-400">
+                                #{idx + 1}: ✓ {emp.name?.slice(0, 20) || 'Unnamed'} — {emp.fromDate} to {emp.toDate}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    </details>
                   </div>
-                </details>
+                )
+              }
+              return null
+            })()}
+            {errors.employmentYearsCoverage && (
+              <div className={`mt-2 p-4 rounded-lg border-2 ${
+                isDarkTheme(theme)
+                  ? 'bg-red-900/20 border-red-500/50'
+                  : 'bg-red-50 border-red-200'
+              }`}>
+                <p className={`text-sm font-medium ${
+                  isDarkTheme(theme) ? 'text-red-400' : 'text-red-800'
+                }`}>
+                  {errors.employmentYearsCoverage}
+                </p>
               </div>
-            )
-          }
-          return null
-        })()}
-        {errors.employmentYearsCoverage && (
-          <div className={`mt-2 p-4 rounded-lg border-2 ${
-            isDarkTheme(theme)
-              ? 'bg-red-900/20 border-red-500/50'
-              : 'bg-red-50 border-red-200'
-          }`}>
-            <p className={`text-sm font-medium ${
-              isDarkTheme(theme) ? 'text-red-400' : 'text-red-800'
-            }`}>
-              {errors.employmentYearsCoverage}
-            </p>
-          </div>
+            )}
+          </>
         )}
         <p
           className={`text-sm mt-4 ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
@@ -1346,7 +1387,7 @@ export default function PersonalInfoForm3({
           sections first. Entries keep their index in the FULL employers array
           so validation error keys (employer{index}…) and handleInputChange
           continue to work unchanged. */}
-      {HISTORY_SECTIONS.map((section) => {
+      {historySections.map((section) => {
         const entries = (formData.employers ?? [])
           .map((employer, index) => ({ employer, index }))
           .filter(({ employer }) => entryGroupOf(employer) === section.group)
@@ -1689,55 +1730,57 @@ export default function PersonalInfoForm3({
                   <DotFieldError message={errors[`employer${index}Reason`]} />
                 </div>
 
-                {/* FMCSR Questions */}
-                <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                  <div className={`p-4 rounded-lg ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-50'} ${errors[`employer${index}FMCSR`] ? 'ring-1 ring-red-500' : ''}`}>
-                    <label className={`block text-sm font-medium mb-3 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Subject to FMCSR? <span className="text-red-500">*</span>
-                    </label>
-                    <div className='flex gap-4'>
-                      {['yes', 'no'].map(val => (
-                        <label key={val} className='flex items-center cursor-pointer'>
-                          <input
-                            type='radio'
-                            name={`subjectToFMCSR_${index}`}
-                            value={val}
-                            checked={employer.subjectToFMCSR === val}
-                            onChange={(e) => handleInputChange('employers', { subjectToFMCSR: e.target.value }, index)}
-                            className="mr-2 accent-teal-600"
-                          />
-                          <span className={isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}>
-                            {val.toUpperCase()}
-                          </span>
-                        </label>
-                      ))}
+                {/* FMCSR Questions — DOT only */}
+                {!isNonDot && (
+                  <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+                    <div className={`p-4 rounded-lg ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-50'} ${errors[`employer${index}FMCSR`] ? 'ring-1 ring-red-500' : ''}`}>
+                      <label className={`block text-sm font-medium mb-3 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}`}>
+                        Subject to FMCSR? <span className="text-red-500">*</span>
+                      </label>
+                      <div className='flex gap-4'>
+                        {['yes', 'no'].map(val => (
+                          <label key={val} className='flex items-center cursor-pointer'>
+                            <input
+                              type='radio'
+                              name={`subjectToFMCSR_${index}`}
+                              value={val}
+                              checked={employer.subjectToFMCSR === val}
+                              onChange={(e) => handleInputChange('employers', { subjectToFMCSR: e.target.value }, index)}
+                              className="mr-2 accent-teal-600"
+                            />
+                            <span className={isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}>
+                              {val.toUpperCase()}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                      <DotFieldError message={errors[`employer${index}FMCSR`]} />
                     </div>
-                    <DotFieldError message={errors[`employer${index}FMCSR`]} />
-                  </div>
-                  <div className={`p-4 rounded-lg ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-50'} ${errors[`employer${index}Safety`] ? 'ring-1 ring-red-500' : ''}`}>
-                    <label className={`block text-sm font-medium mb-3 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}`}>
-                      Safety-sensitive function? <span className="text-red-500">*</span>
-                    </label>
-                    <div className='flex gap-4'>
-                      {['yes', 'no'].map(val => (
-                        <label key={val} className='flex items-center cursor-pointer'>
-                          <input
-                            type='radio'
-                            name={`safetySensitiveFunction_${index}`}
-                            value={val}
-                            checked={employer.safetySensitiveFunction === val}
-                            onChange={(e) => handleInputChange('employers', { safetySensitiveFunction: e.target.value }, index)}
-                            className="mr-2 accent-teal-600"
-                          />
-                          <span className={isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}>
-                            {val.toUpperCase()}
-                          </span>
-                        </label>
-                      ))}
+                    <div className={`p-4 rounded-lg ${isDarkTheme(theme) ? 'bg-gray-800' : 'bg-gray-50'} ${errors[`employer${index}Safety`] ? 'ring-1 ring-red-500' : ''}`}>
+                      <label className={`block text-sm font-medium mb-3 ${isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}`}>
+                        Safety-sensitive function? <span className="text-red-500">*</span>
+                      </label>
+                      <div className='flex gap-4'>
+                        {['yes', 'no'].map(val => (
+                          <label key={val} className='flex items-center cursor-pointer'>
+                            <input
+                              type='radio'
+                              name={`safetySensitiveFunction_${index}`}
+                              value={val}
+                              checked={employer.safetySensitiveFunction === val}
+                              onChange={(e) => handleInputChange('employers', { safetySensitiveFunction: e.target.value }, index)}
+                              className="mr-2 accent-teal-600"
+                            />
+                            <span className={isDarkTheme(theme) ? 'text-gray-300' : 'text-gray-700'}>
+                              {val.toUpperCase()}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                      <DotFieldError message={errors[`employer${index}Safety`]} />
                     </div>
-                    <DotFieldError message={errors[`employer${index}Safety`]} />
                   </div>
-                </div>
+                )}
               </>
             )}
             
@@ -2016,6 +2059,16 @@ export default function PersonalInfoForm3({
           TO BE READ AND SIGNED BY APPLICANT
         </h2>
       </div>
+      {!isNonDot && renderDotAcknowledgements()}
+      {renderElectronicSignature()}
+    </div>
+  )
+
+  // DOT only — the 391.21(d) / 391.23 authorizations, road test, DQ file and
+  // FCRA acknowledgements. Split out of renderSignature in place (indentation
+  // unchanged) so a non-DOT application can go straight to the signature.
+  const renderDotAcknowledgements = () => (
+    <>
       <div className='flex justify-end mb-4 text-left'>
         <button
           type='button'
@@ -2681,7 +2734,11 @@ export default function PersonalInfoForm3({
           <p className='mt-2 text-sm text-red-600'>{errors.fcraAcknowledgement}</p>
         )}
       </div>
+    </>
+  )
 
+  const renderElectronicSignature = () => (
+    <>
       {/* ── Electronic Signature ────────────────────────────────────── */}
       <div className={`p-5 rounded-xl border-2 ${
         isDarkTheme(theme) ? 'border-gray-600 bg-gray-800' : 'border-gray-300 bg-white'
@@ -2764,7 +2821,7 @@ export default function PersonalInfoForm3({
           </div>
         </div>
       </div>
-    </div>
+    </>
   )
 
   const renderStepNav = () => (

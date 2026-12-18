@@ -3,6 +3,7 @@ import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { resolveResumeDocumentSignedUrl } from '@/lib/document-storage'
 import { getStormUserIdFromRequest } from '@/lib/auth-session'
 import { getCdlData, getDriverEmployment, getSkills, getEducation, getDevGithub, getDevPortfolio, getDevProfile } from '@/lib/block-data'
+import { parseApplicationType } from '@/lib/driver-application-type'
 
 /**
  * GET /api/driver/career-card
@@ -146,7 +147,7 @@ export async function GET(request: NextRequest) {
       ? (
           await supabase
             .from('driver_applications')
-            .select('id, verification_status, is_complete, created_at, blockchain_tx_hash')
+            .select('id, application_type, verification_status, is_complete, created_at, blockchain_tx_hash')
             .eq('id', careerCard.driver_application_id)
             .single()
         ).data
@@ -220,6 +221,7 @@ export async function GET(request: NextRequest) {
               id: driverApplication.id,
               status: driverApplication.verification_status,
               isComplete: driverApplication.is_complete,
+              applicationType: parseApplicationType(driverApplication.application_type),
               createdAt: driverApplication.created_at,
               blockchainTxHash: driverApplication.blockchain_tx_hash ?? null,
             }

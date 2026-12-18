@@ -193,6 +193,7 @@ export interface UserDetail {
 export interface DotApp {
   id: string
   user_id: string
+  application_type?: string | null
   is_complete: boolean
   current_step: number
   verification_status: string

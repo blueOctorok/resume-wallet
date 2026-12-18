@@ -9,6 +9,7 @@ import {
 import { resolveResumeDocumentSignedUrl } from '@/lib/document-storage'
 import { loadDriverDqSnapshot } from '@/lib/dq-file-load'
 import { SITE_RESUME_ROLES } from '@/lib/resume-source-role'
+import { normalizeApplicationType } from '@/lib/driver-application-type'
 
 /**
  * GET /api/driver/hub
@@ -137,7 +138,7 @@ export async function GET(request: NextRequest) {
       // 11. All DOT applications (include application_data to extract applicant name)
       supabase
         .from('driver_applications')
-        .select('id, created_at, verification_status, blockchain_tx_hash, blockchain_application_id, is_complete, current_step, application_data')
+        .select('id, created_at, verification_status, blockchain_tx_hash, blockchain_application_id, is_complete, current_step, application_type, application_data')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false }),
 
@@ -336,6 +337,7 @@ export async function GET(request: NextRequest) {
         blockchainTxHash: app.blockchain_tx_hash,
         blockchainApplicationId: app.blockchain_application_id,
         isComplete,
+        applicationType: normalizeApplicationType(app.application_type),
         currentStep: app.current_step,
         applicantName,
         // If not complete, it's in-progress (user can continue it)

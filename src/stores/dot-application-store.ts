@@ -8,6 +8,10 @@ import type {
   BlockchainData,
   ProfileConflict,
 } from './types'
+import {
+  DEFAULT_APPLICATION_TYPE,
+  type DriverApplicationType,
+} from '@/lib/driver-application-type'
 
 /**
  * DOT Application Store - Manages the multi-step DOT application form
@@ -29,9 +33,12 @@ interface DotApplicationState {
   form1Data: DotForm1Data | null
   form2Data: DotForm2Data | null
   form3Data: DotForm3Data | null
+
+  /** DOT or non-DOT. Decides which parts of the forms show; saved with the application. */
+  applicationType: DriverApplicationType
   
   // Navigation
-  currentForm: number // 1, 2, or 3
+  currentForm: number // 1, 2, or 3 (a non-DOT application skips 2)
   
   // Submission state
   isSubmitting: boolean
@@ -71,6 +78,7 @@ interface DotApplicationActions {
   setForm2Data: (data: DotForm2Data | null) => void
   setForm3Data: (data: DotForm3Data | null) => void
   updateForm1Field: <K extends keyof DotForm1Data>(field: K, value: DotForm1Data[K]) => void
+  setApplicationType: (type: DriverApplicationType) => void
   
   // Navigation actions
   setCurrentForm: (form: number) => void
@@ -116,6 +124,7 @@ interface DotApplicationActions {
     form3?: DotForm3Data
     currentStep: number
     isComplete: boolean
+    applicationType: DriverApplicationType
   }) => void
   getApplicationData: () => DotApplicationData
   
@@ -127,6 +136,7 @@ const initialState: DotApplicationState = {
   form1Data: null,
   form2Data: null,
   form3Data: null,
+  applicationType: DEFAULT_APPLICATION_TYPE,
   currentForm: 1,
   isSubmitting: false,
   submissionError: null,
@@ -190,6 +200,8 @@ export const useDotApplicationStore = create<DotApplicationState & DotApplicatio
         form1Data: { ...state.form1Data, [field]: value },
         hasUnsavedChanges: true,
       })),
+
+      setApplicationType: (type) => set({ applicationType: type }),
 
       // Navigation actions
       setCurrentForm: (form) => set({ currentForm: Math.max(1, Math.min(3, form)) }),
@@ -269,6 +281,7 @@ export const useDotApplicationStore = create<DotApplicationState & DotApplicatio
         form1Data: data.form1 ?? null,
         form2Data: data.form2 ?? null,
         form3Data: data.form3 ?? null,
+        applicationType: data.applicationType,
         currentForm: data.currentStep >= 1 && data.currentStep <= 3 ? data.currentStep : 3,
         // Reopen the wizard so a submitted app can be edited. Success screen
         // is only shown right after submit (completeApplication), not on load.
@@ -300,6 +313,7 @@ export const useDotApplicationStore = create<DotApplicationState & DotApplicatio
         form1Data: state.form1Data,
         form2Data: state.form2Data,
         form3Data: state.form3Data,
+        applicationType: state.applicationType,
         currentForm: state.currentForm,
         hasSubmittedApplication: state.hasSubmittedApplication,
         applicationId: state.applicationId,

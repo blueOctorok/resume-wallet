@@ -75,6 +75,14 @@ interface DqBriefProgress {
   mvrOnFile: boolean
   dotStarted: boolean
   dotComplete: boolean
+  /** They picked the shorter application. Missing or DOT keeps the DOT wording. */
+  nonDot: boolean
+}
+
+function actionLabel(id: DqBriefActionId, progress: DqBriefProgress): string {
+  if (progress.nonDot && id === 'start-dot') return 'Start my application'
+  if (progress.nonDot && id === 'finish-dot') return 'Finish my application'
+  return ACTION_LABELS[id]
 }
 
 const ACTION_LABELS: Record<DqBriefActionId, string> = {
@@ -145,6 +153,7 @@ function briefProgress(snapshot: DqCoachSnapshot): DqBriefProgress {
     mvrOnFile: statusOf('mvr') === 'complete',
     dotStarted: Boolean(snapshot.dot?.started),
     dotComplete: Boolean(snapshot.dot?.complete),
+    nonDot: snapshot.dot?.applicationType === 'non_dot',
   }
 }
 
@@ -201,12 +210,17 @@ function newDriverSections(progress: DqBriefProgress): DqBriefSection[] {
 }
 
 /** Status only. The path still ahead is a separate, fixed section. */
+function applicationName(progress: DqBriefProgress): string {
+  return progress.nonDot ? 'application' : 'DOT application'
+}
+
 function whereYouAre(progress: DqBriefProgress): string[] {
-  if (progress.dotComplete) return ['Your DOT application is done.']
+  const name = applicationName(progress)
+  if (progress.dotComplete) return [`Your ${name} is done.`]
   const lines: string[] = []
   if (progress.license === 'complete') lines.push('Your license is scanned.')
   else if (progress.license === 'in_progress') lines.push('Your license scan needs you to confirm it.')
-  lines.push(progress.dotStarted ? 'Your DOT application is started.' : 'Your DOT application is next.')
+  lines.push(progress.dotStarted ? `Your ${name} is started.` : `Your ${name} is next.`)
   return lines
 }
 
@@ -289,7 +303,7 @@ export function buildDqBrief(
     stage,
     title: TITLES[stage],
     sections,
-    actions: actions.map((id) => ({ id, label: ACTION_LABELS[id] })),
+    actions: actions.map((id) => ({ id, label: actionLabel(id, progress) })),
   }
 }
 
@@ -313,7 +327,14 @@ export function dqBriefPrompt(snapshot: DqCoachSnapshot): string {
     : progress.dotStarted
       ? 'started, not finished'
       : 'not started'
-  const nextButton = ACTION_LABELS[briefActions(progress)[0]]
+  const nextButton = actionLabel(briefActions(progress)[0], progress)
+  const facts = progress.nonDot
+    ? [
+        'This driver has a non-DOT application. It is not the DOT application and does not meet 49 CFR 391.21.',
+        'Call it their application. Do not call it a DOT application.',
+        'A license scan and a company-ordered MVR can still fill empty fields on it.',
+      ]
+    : PRODUCT_FACTS
 
   return `Also include in the same JSON object:
 - brief: { first: string[] }
@@ -322,10 +343,10 @@ The brief tells a returning driver where they are on Provven. It is not a review
 
 Where this driver is. These are the only facts about the driver the brief may use:
 - License scan: ${LICENSE_PROGRESS[progress.license]}
-- DOT application: ${dot}
+- ${progress.nonDot ? 'Non-DOT application' : 'DOT application'}: ${dot}
 
 Product facts. These are the only things you may say Provven does:
-${PRODUCT_FACTS.map((fact) => `- ${fact}`).join('\n')}
+${facts.map((fact) => `- ${fact}`).join('\n')}
 
 Say what they have already done, then one line on what "${nextButton}" gets them. Do not repeat that button as an instruction.
 

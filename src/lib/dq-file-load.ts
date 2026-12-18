@@ -79,6 +79,7 @@ interface ConsentRowRich {
 interface DotRowRich {
   id: string
   is_complete: boolean | null
+  application_type: string | null
   current_step: number | null
   updated_at: string | null
   created_at: string | null
@@ -143,7 +144,7 @@ async function loadCompanyDqRows(
       .limit(10),
     supabase
       .from('driver_applications')
-      .select('id, is_complete, current_step, updated_at, created_at')
+      .select('id, is_complete, application_type, current_step, updated_at, created_at')
       .eq('user_id', candidateUserId)
       .order('updated_at', { ascending: false })
       .limit(10),
@@ -199,6 +200,7 @@ function toCompanyDqInput(rows: CompanyDqRows, hireDate?: string | null): Resolv
     dotApplications: rows.dotApplications.map((a) => ({
       id: a.id,
       isComplete: Boolean(a.is_complete),
+      applicationType: a.application_type,
       currentStep: a.current_step,
       updatedAt: a.updated_at,
       createdAt: a.created_at,
@@ -913,6 +915,7 @@ export async function loadDqMonitorList(
     id: string
     user_id: string
     is_complete?: boolean
+    application_type?: string | null
     current_step?: number | null
     updated_at?: string | null
     created_at?: string | null
@@ -971,7 +974,7 @@ export async function loadDqMonitorList(
       fetchAllInChunks<DotRow>(candidateIds, 'dot_apps', (chunk) =>
         supabase
           .from('driver_applications')
-          .select('id, user_id, is_complete, current_step, updated_at, created_at')
+          .select('id, user_id, is_complete, application_type, current_step, updated_at, created_at')
           .in('user_id', chunk)
           .limit(1000),
       ),
@@ -1092,6 +1095,7 @@ export async function loadDqMonitorList(
       dotApplications: dots.map((a) => ({
         id: a.id,
         isComplete: Boolean(a.is_complete),
+        applicationType: a.application_type,
         currentStep: a.current_step,
         updatedAt: a.updated_at,
         createdAt: a.created_at,
@@ -1257,7 +1261,7 @@ export async function loadDriverDqSnapshot(
       .limit(20),
     supabase
       .from('driver_applications')
-      .select('id, is_complete, current_step, updated_at, created_at')
+      .select('id, is_complete, application_type, current_step, updated_at, created_at')
       .eq('user_id', driverUserId)
       .order('updated_at', { ascending: false })
       .limit(10),
@@ -1304,6 +1308,7 @@ export async function loadDriverDqSnapshot(
     dotApplications: (dotApps ?? []).map((a) => ({
       id: a.id,
       isComplete: Boolean(a.is_complete),
+      applicationType: a.application_type,
       currentStep: a.current_step,
       updatedAt: a.updated_at,
       createdAt: a.created_at,

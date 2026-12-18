@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/lib/admin-auth'
 import { generateDotApplicationPDF } from '@/lib/dot-application-pdf'
+import { hideDotOnlyAnswers } from '@/lib/non-dot-application-view'
 import { formatCompanyMailingAddress } from '@/lib/dot-application-format'
 import type { DotForm1Data, DotForm2Data, DotForm3Data } from '@/lib/dot-form-mapper'
 
@@ -95,12 +96,13 @@ export async function GET(
 
     // Generate PDF. Stored shape is { form1, form2, form3 } — the old `form1Data`
     // keys never existed here, which is why admin exports came out blank.
-    const applicationData = (app.application_data || {}) as Record<string, unknown>
+    const applicationData = hideDotOnlyAnswers(app.application_data, app.application_type)
     const pdfBuffer = generateDotApplicationPDF(
       {
         form1: (applicationData.form1 as DotForm1Data | undefined) ?? null,
         form2: (applicationData.form2 as DotForm2Data | undefined) ?? null,
         form3: (applicationData.form3 as DotForm3Data | undefined) ?? null,
+        applicationType: app.application_type,
         createdAt: app.created_at,
         isComplete: Boolean(app.is_complete),
       },

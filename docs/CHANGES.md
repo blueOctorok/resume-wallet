@@ -4,6 +4,65 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **Non-DOT application** (2026-12-18)
+
+Migration 134 was applied to the live database on 2026-12-18 (850 existing applications marked DOT, `updated_at` untouched). The code is not committed or deployed yet. An application started on the old code between now and the deploy has no type, so that driver sees the chooser once.
+
+A driver now picks which application they are filling in: the DOT application (49 CFR 391.21) or a shorter non-DOT one. Opening the application for the first time shows a two-tile chooser, the same look as the log-in chooser. "Change type" above the section tabs reopens it. A driver who still has an open DOT invite from a company does not get the chooser: that invite only closes when they submit the DOT application, so the application is set to DOT and "Change type" stays hidden. If they already have a non-DOT application, the note tells them to switch.
+
+It is one application with a type, not two. Switching keeps the answers, clears the signature, and puts the application back to not submitted, because the driver signed the other one.
+
+What the non-DOT application leaves out:
+
+| Section | Left out |
+|---|---|
+| 1 | Date of birth, SSN, years at address, the 3-year address history, medical card, the four disqualification questions. Current address and driver's license stay. |
+| 2 | All of it. The tabs show two sections. |
+| 3 | The 10-year rule and its coverage check, the two FMCSR questions on each job, every acknowledgement and checkbox before the signature. "CDL school" reads "School". One filled-in job is enough. The signature block stays. |
+
+**Only a DOT application counts as the DOT application.** A submitted non-DOT application leaves the §391.21 item in the DQ file as missing, does not close an open DOT invite from a company, and its read-only copy and PDF are headed "Non-DOT Application" with no CFR citation.
+
+**Switching DOT to non-DOT keeps the DOT-only answers saved and hides them.** Switching back loses nothing. Every read-only copy (the on-screen copy for the driver and for a company, and the driver, admin and employer PDFs) goes through `hideDotOnlyAnswers` first, so a non-DOT copy never prints date of birth, SSN, address history, medical card, disqualification answers, Section 2, the FMCSR answers or the DOT acknowledgements.
+
+**Labels follow the type.** The career card section, its preview, the admin Applications tab and the user detail, Stormi's coach and the journey step say "Non-DOT application" once that is what the driver picked. A company copy of a non-DOT application says only the street address was withheld. The admin detail response runs through `hideDotOnlyAnswers` too. The DQ file row stays "DOT application", because that row is the §391.21 item.
+
+**Known gaps**
+
+- Not checked in a browser.
+
+| File | Change |
+|---|---|
+| `supabase/migrations/134_driver_application_type.sql` | New column `application_type` (`dot`, `non_dot`, or NULL for not picked yet). Existing rows become `dot` through the column default, not an UPDATE, so the `updated_at` trigger does not fire on 850 rows. |
+| `src/lib/driver-application-type.ts` (+ test) | New. The type, how a missing value reads (DOT), labels, and the document heading. |
+| `src/lib/driver-application-db.ts` | Saves the type. A changed type sets `is_complete` false. `findCompletedDriverApplicationId` is now `findCompletedDotApplicationId` and only matches DOT. |
+| `src/app/api/driver-applications/save-progress/route.ts`, `complete/route.ts` | Read and write the type. Non-DOT can submit with no Section 2. DOT invites only close on a DOT submit. |
+| `src/stores/dot-application-store.ts` | `applicationType`, persisted. |
+| `src/components/driver-application/ApplicationTypeModal.tsx`, `src/components/ui/ChoiceTile.tsx` | New. The chooser, and the tile it shares with `LoginRoleModal`. |
+| `src/components/app/DotApplicationFlow.tsx` | Shows the chooser, skips Section 2 for non-DOT, "Change type". |
+| `PersonalInfoForm1.tsx`, `PersonalInfoForm3.tsx`, `ApplicationSubmitted.tsx` | Take `applicationType` and hide or skip the DOT-only parts. |
+| `src/lib/dq-file-status.ts` (+ test), `src/lib/dq-file-load.ts` | The §391.21 item ignores non-DOT applications. The rule is now in one helper, not two copies. |
+| `src/lib/non-dot-application-view.ts` (+ test) | New. `hideDotOnlyAnswers`: the one list of what a non-DOT copy leaves out. |
+| `src/lib/load-dot-app-for-viewer.ts`, `DotAppPreviewContent.tsx`, `src/lib/dot-application-pdf.ts`, driver and admin PDF routes | Heading follows the type. DOT-only answers hidden on a non-DOT copy. |
+| `src/app/api/employer/talent/[userId]/dot-app/pdf/route.ts` | Passes the type so the employer PDF heading is right, and the withheld note matches the type. Pace-critical route, approved. |
+| `src/app/api/driver/hub/route.ts`, `src/hooks/use-hub-documents.tsx`, `src/stores/types.ts` | My Files shows "Non-DOT Application". |
+| `src/lib/complete-dot-outreach-invites.ts`, `save-progress` GET, `DotApplicationFlow.tsx` | One filter decides whose DOT invite is open. An open one skips the chooser and saves the type as DOT. |
+| `DotAppSection.tsx`, `CareerCardDynamicSections.tsx`, `ConstructSectionWrapper.tsx`, `projected-career-card.ts`, legacy `CareerCard.tsx` | The card section is named for the type. The verified-fields meter stays off a non-DOT application. |
+| `src/lib/journey-progress.ts`, `journey-store.ts`, `dq-coach.ts`, `dq-coach-brief.ts`, `ava-chat.ts`, `ava-context.ts` | Stormi and the journey step use the type. |
+| `src/app/api/admin/dot-apps/route.ts`, `dot-apps/[id]/route.ts`, `DotAppsTab.tsx`, `UserDetailModal.tsx`, `admin/users/[id]/route.ts` | Admin list and user detail show the type. The detail payload hides DOT-only answers on a non-DOT application. |
+
+---
+
+## **Blank background release adds phone and SSN** (2026-12-18)
+
+Pace is sending the disclosure from Adobe and asked for phone number and Social Security number on the blank form. Both are empty lines, after email. The Social Security label matches the live disclosure.
+
+| File | Change |
+|---|---|
+| `docs/blank-background-check-disclosure.pdf` | Regenerated with the two lines. |
+| `scripts/print-blank-background-release.tsx` | The field list. |
+
+---
+
 ## **The agent can apply Supabase migrations** (2026-12-17)
 
 `.cursor/mcp.json` no longer has `read_only=true` on the Supabase connection, so the agent can apply a migration instead of handing it over to be pasted into the SQL editor. This is the live database; there is no staging copy.

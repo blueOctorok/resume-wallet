@@ -15,6 +15,7 @@ import type {
   UserDetail,
   DeleteTarget,
 } from '@/components/admin/admin-types'
+import { applicationTypeOrUnset } from '@/lib/driver-application-type'
 
 interface UserDetailModalProps {
   theme: 'light' | 'dark'
@@ -203,7 +204,7 @@ export default function UserDetailModal({
                     isDarkTheme(theme) ? 'text-white' : 'text-gray-900'
                   }`}
                 >
-                  DOT Applications ({user.dotApps.length})
+                  Applications ({user.dotApps.length})
                 </h4>
                 {user.dotApps.length === 0 ? (
                   <p
@@ -211,7 +212,7 @@ export default function UserDetailModal({
                       isDarkTheme(theme) ? 'text-gray-500' : 'text-gray-400'
                     }`}
                   >
-                    No DOT applications
+                    No applications
                   </p>
                 ) : (
                   <div className='space-y-2'>
@@ -237,6 +238,8 @@ export default function UserDetailModal({
                               : `Step ${app.current_step}`}
                           </span>
                           <span className='text-sm'>
+                            {applicationTypeOrUnset(app.application_type)}
+                            {' · '}
                             {new Date(app.created_at).toLocaleDateString()}
                           </span>
                           <span
@@ -254,7 +257,7 @@ export default function UserDetailModal({
                             handleDeleteAndClose({
                               type: 'dotApp',
                               id: app.id,
-                              name: `DOT application from ${new Date(app.created_at).toLocaleDateString()}`,
+                              name: `${applicationTypeOrUnset(app.application_type)} from ${new Date(app.created_at).toLocaleDateString()}`,
                             })
                           }
                           className='p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500'

@@ -12,6 +12,7 @@ import { useAuthStore, useUIStore } from '@/stores'
 import { useInstalledBlocks } from '@/stores/hub-blocks-store'
 import { syncDriverHubFromApi } from '@/lib/sync-driver-hub-store'
 import { hasStoredResumeFile } from '@/lib/document-storage'
+import { isDotApplication } from '@/lib/driver-application-type'
 import type { HubDocument } from '@/lib/hub-document-types'
 import { hubDocStatusFromScreeningOrder } from '@/lib/hub-document-types'
 import type { PickedPendingEmployerScreening } from '@/lib/pending-employer-screening'
@@ -169,7 +170,7 @@ export function useHubDocuments(refreshKey: number): {
             docs.push({
               id: app.id,
               type: 'dotapp',
-              title: 'DOT Application',
+              title: isDotApplication(app.applicationType) ? 'DOT Application' : 'Non-DOT Application',
               status: complete ? 'complete' : 'in-progress',
               // DEC-2026-07-001: Base tx / whole-app VERIFIED is not issuer verification
               verified: false,

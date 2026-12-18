@@ -39,8 +39,8 @@ function snapshot(partial: Partial<DqCoachSnapshot> = {}): DqCoachSnapshot {
   }
 }
 
-function dot(complete: boolean): DqCoachSnapshot['dot'] {
-  return { started: true, complete } as DqCoachSnapshot['dot']
+function dot(complete: boolean, applicationType?: 'dot' | 'non_dot'): DqCoachSnapshot['dot'] {
+  return { started: true, complete, applicationType: applicationType ?? null } as DqCoachSnapshot['dot']
 }
 
 const NEW = snapshot()
@@ -142,6 +142,16 @@ describe('a returning driver', () => {
   it('who started the DOT application is sent to finish it, with the resume beside it', () => {
     expect(actionIds(DOT_STARTED)).toEqual(['finish-dot', 'resume'])
     expect(allText(DOT_STARTED)).toContain('builds your resume')
+  })
+
+  it('calls a finished non-DOT application an application, not a DOT application', () => {
+    const nonDot = snapshot({ dot: dot(true, 'non_dot') })
+    const brief = buildDqBrief(nonDot)
+    expect(allText(nonDot)).toContain('Your application is done.')
+    expect(allText(nonDot)).not.toContain('DOT application')
+    expect(brief.actions[0]).toEqual({ id: 'jobs', label: 'Look for jobs' })
+    expect(dqBriefPrompt(nonDot)).toContain('Non-DOT application: finished')
+    expect(dqBriefPrompt(nonDot)).toContain('Do not call it a DOT application')
   })
 
   it('who finished the DOT application is sent to jobs, with the resume beside it', () => {

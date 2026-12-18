@@ -14,11 +14,14 @@ import DotVerifiedMeter from '@/components/driver-application/DotVerifiedMeter'
 import { cn } from '@/lib/utils'
 import { DOT_SIGNATURE_DISCLAIMER } from '@/lib/dot-signature-disclaimer'
 import { formatFreeformPostalAddress, formatPostalAddress } from '@/lib/dot-application-format'
+import { applicationDocumentTitle, withheldIdentifierCopy, type DriverApplicationType } from '@/lib/driver-application-type'
 
 export interface DotAppPreviewData {
   form1: DotForm1Data | null
   form2: DotForm2Data | null
   form3: DotForm3Data | null
+  /** Missing reads as a DOT application (older responses). */
+  applicationType?: DriverApplicationType
   isComplete: boolean
   createdAt: string
   /** Field paths the API withheld. Empty for the driver's own view. */
@@ -229,7 +232,7 @@ export default function DotAppPreviewContent({
         <div className='flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between'>
           <div className='min-w-0'>
             <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5c6166]'>
-              DOT Application · 49 CFR 391.21
+              {applicationDocumentTitle(data.applicationType)}
             </p>
             {applicantName && (
               <h2 className='mt-1 break-words text-2xl font-semibold leading-tight text-[#173150]'>
@@ -267,8 +270,7 @@ export default function DotAppPreviewContent({
             <p className='flex items-start gap-1.5 border-t border-ironside/15 pt-3 text-[11px] text-[#5c6166]'>
               <EyeOff className='mt-0.5 h-3 w-3 shrink-0' aria-hidden />
               <span>
-                SSN, date of birth, and street address are withheld. Provven decrypts them only
-                to place a screening the driver has authorized.
+                {withheldIdentifierCopy(data.applicationType).screen}
               </span>
             </p>
           )}

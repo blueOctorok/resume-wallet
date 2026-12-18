@@ -11,7 +11,8 @@
  * driver account.
  */
 
-import { ArrowRight, Building2, Truck, type LucideIcon } from 'lucide-react'
+import { Building2, Truck, type LucideIcon } from 'lucide-react'
+import ChoiceTile from '@/components/ui/ChoiceTile'
 import Modal, { ModalHeader } from '@/components/ui/Modal'
 import type { AccountSide } from './landing-shared'
 
@@ -53,23 +54,8 @@ export default function LoginRoleModal({ onClose, onLogIn, onEmployerAccess }: L
       <ModalHeader title='Log in or sign up' subtitle='Which side are you on?' onClose={onClose} paper />
       <div className='p-5 sm:p-6'>
         <div className='grid gap-3 sm:grid-cols-2'>
-          {SIDES.map(({ side, icon: Icon, label, body, action }) => (
-            <button
-              key={side}
-              type='button'
-              onClick={() => onLogIn(side)}
-              className='group flex flex-col rounded-xl border border-ironside/30 bg-white p-5 text-left transition-all duration-200 hover:border-[#f15a2b]/60 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f15a2b]'
-            >
-              <span className='flex h-10 w-10 items-center justify-center rounded-xl bg-[#f15a2b]/10 text-[#f15a2b] ring-1 ring-[#f15a2b]/25'>
-                <Icon className='h-5 w-5' aria-hidden />
-              </span>
-              <span className='mt-4 text-lg font-semibold text-[#173150]'>{label}</span>
-              <span className='mt-1 text-sm leading-relaxed text-[#5c6166]'>{body}</span>
-              <span className='mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f15a2b]'>
-                {action}
-                <ArrowRight className='h-4 w-4 transition-transform group-hover:translate-x-1' aria-hidden />
-              </span>
-            </button>
+          {SIDES.map(({ side, ...tile }) => (
+            <ChoiceTile key={side} {...tile} onClick={() => onLogIn(side)} />
           ))}
         </div>
 

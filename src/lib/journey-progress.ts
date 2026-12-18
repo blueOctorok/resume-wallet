@@ -102,6 +102,8 @@ export interface BlockProgressData {
   dotAppComplete: boolean
   dotAppVerified: boolean
   dotAppInProgress: boolean
+  /** Saved application type. Missing means not picked yet, which reads as DOT. */
+  dotApplicationType?: 'dot' | 'non_dot' | null
   /** MVR order finished (result ready / review) */
   mvrComplete: boolean
   /** User placed an MVR order (may still be processing) */
@@ -259,16 +261,21 @@ const BLOCK_JOURNEY_MAP: Record<string, BlockJourneyEntry> = {
   'driver-dot-application': {
     resolve: (d) => {
       // DEC-2026-07-001: complete = form submitted. Issuer coverage is separate (verified-% meter).
-      // Never nudge "Verify on Blockchain" for a self-reported DOT app.
+      // Never nudge "Verify on Blockchain" for a self-reported application.
+      const nonDot = d.dotApplicationType === 'non_dot'
       const done = d.dotAppComplete
       return [{
         id: 'driver-dot-application',
-        label: 'DOT Application',
-        description: 'Build your federal driver qualification file — the hub spine for screening',
+        label: nonDot ? 'Non-DOT application' : 'DOT Application',
+        description: nonDot
+          ? 'Work history and a signature, for driving jobs the DOT rules do not cover'
+          : 'Build your federal driver qualification file — the hub spine for screening',
         status: done ? 'complete' : d.dotAppInProgress ? 'in_progress' : 'pending',
         action: !done
           ? {
-              label: d.dotAppInProgress ? 'Continue Application' : 'Start Application',
+              label: nonDot
+                ? d.dotAppInProgress ? 'Continue application' : 'Start application'
+                : d.dotAppInProgress ? 'Continue Application' : 'Start Application',
               target: 'dotapp',
             }
           : undefined,
@@ -276,9 +283,14 @@ const BLOCK_JOURNEY_MAP: Record<string, BlockJourneyEntry> = {
     },
     nextAction: (d) => {
       if (d.dotAppComplete) return null
+      const nonDot = d.dotApplicationType === 'non_dot'
       return {
-        label: d.dotAppInProgress ? 'Finish DOT Application' : 'Start DOT Application',
-        description: 'Your DQ file is the first thing to complete on your hub',
+        label: nonDot
+          ? d.dotAppInProgress ? 'Finish your application' : 'Start your application'
+          : d.dotAppInProgress ? 'Finish DOT Application' : 'Start DOT Application',
+        description: nonDot
+          ? 'One job and a signature. A company that needs the DOT application will ask for that one.'
+          : 'Your DQ file is the first thing to complete on your hub',
         target: 'dotapp',
         priority: 'high',
       }

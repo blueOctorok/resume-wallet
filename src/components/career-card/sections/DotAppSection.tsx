@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button'
 import DotAppPreviewModal from '@/components/career-card/DotAppPreviewModal'
 import DotVerifiedMeter from '@/components/driver-application/DotVerifiedMeter'
 import type { DotAppData, CareerCardMode } from '@/types/career-card'
+import { applicationTypeLabel } from '@/lib/driver-application-type'
 import { isCareerCardOwnerMode } from '@/types/career-card'
 import type { DotVerifiedCoverage } from '@/lib/dot-verified-coverage'
 
@@ -83,11 +84,11 @@ export default function DotAppSection({
           className={cn('mx-auto mb-2 h-8 w-8', isDark ? 'text-teal-300' : 'text-teal-600')}
         />
         <p className={cn('text-sm font-semibold', isDark ? 'text-white' : 'text-gray-900')}>
-          Start your DOT application
+          Start your application
         </p>
         <p className={cn('mt-1 text-xs', isDark ? 'text-gray-400' : 'text-gray-600')}>
-          Your federal driver qualification file — the home base for MVR, PSP, and employer
-          screening.
+          The DOT application for commercial driving jobs, or a shorter one for jobs those rules
+          do not cover.
         </p>
         {onAction ? (
           <Button type='button' variant='primary' size='sm' className='mt-4' onClick={onAction}>
@@ -111,7 +112,11 @@ export default function DotAppSection({
             <div className='flex flex-wrap items-center justify-between gap-2'>
               <div>
                 <p className={cn('text-sm font-semibold', isDark ? 'text-white' : 'text-gray-900')}>
-                  FMCSA Driver Qualification File
+                  {data.applicationType === 'non_dot'
+                    ? applicationTypeLabel('non_dot')
+                    : data.applicationType === 'dot'
+                      ? 'FMCSA Driver Qualification File'
+                      : 'Application'}
                 </p>
                 <p className={cn('text-xs mt-0.5', isDark ? 'text-gray-400' : 'text-gray-500')}>
                   {statusLabel}
@@ -141,7 +146,7 @@ export default function DotAppSection({
                 Request this file to open it. This summary is what you can see until they share.
               </p>
             )}
-            {coverage && (
+            {coverage && data.applicationType !== 'non_dot' && (
               <div className='mt-3'>
                 <DotVerifiedMeter coverage={coverage} isDark={isDark} variant='compact' />
               </div>

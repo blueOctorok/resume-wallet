@@ -15,6 +15,7 @@ import type { DqItemStatus } from '@/lib/dq-file-status'
 import { loadMvrDotProjection } from '@/lib/mvr-form1-projection'
 import { loadPspDotProjection } from '@/lib/psp-form2-projection'
 import { collectDiscrepancyFlags, nextFromDiscrepancies } from '@/lib/dq-coach-compare'
+import { parseApplicationType } from '@/lib/driver-application-type'
 
 export { personNameParts, personNamesConflict, PROFILE_MVR_NAME_FLAG } from '@/lib/dq-coach-compare'
 
@@ -123,10 +124,12 @@ export interface DqCoachSnapshot {
     subjectName: string | null
     crashDates: string[]
   } | null
-  /** Latest DOT draft — null until they start the app. */
+  /** Latest application — null until they start one. */
   dot: {
     started: boolean
     complete: boolean
+    /** Missing reads as a DOT application. */
+    applicationType?: 'dot' | 'non_dot' | null
     name: string | null
     dateOfBirth: string | null
     phone: string | null
@@ -226,7 +229,7 @@ export async function buildDqCoachSnapshot(
     loadPspDotProjection(supabase, userId),
     supabase
       .from('driver_applications')
-      .select('is_complete, application_data')
+      .select('is_complete, application_type, application_data')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -322,6 +325,7 @@ export async function buildDqCoachSnapshot(
       ? {
           started: true,
           complete: Boolean(latestDot.is_complete),
+          applicationType: parseApplicationType(latestDot.application_type) ?? null,
           name: formatPersonName(strField(form1, 'firstName'), strField(form1, 'lastName')),
           dateOfBirth: strField(form1, 'dateOfBirth'),
           phone: strField(form1, 'phone'),

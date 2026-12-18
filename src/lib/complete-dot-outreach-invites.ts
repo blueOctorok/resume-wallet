@@ -1,10 +1,51 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getBlockDefinition } from '@/lib/block-registry'
-import { findCompletedDriverApplicationId } from '@/lib/driver-application-db'
+import { findCompletedDotApplicationId } from '@/lib/driver-application-db'
 import { notifyEmployerCandidateActionComplete } from '@/lib/notify-employer-candidate-action'
 
 export const DOT_BLOCK = 'driver-dot-application'
 const OPEN_STATUSES = ['pending', 'viewed', 'in_progress']
+
+/**
+ * Invites that belong to this driver: they claimed the link, or it was sent to
+ * their email and never claimed. Shared so "is one open?" and "close them"
+ * cannot disagree about whose invite it is.
+ */
+function openDotInviteFilter(driverUserId: string, email: string | null): string {
+  return email
+    ? `used_by_user_id.eq.${driverUserId},and(used_by_user_id.is.null,candidate_email.ilike.${email})`
+    : `used_by_user_id.eq.${driverUserId}`
+}
+
+async function driverEmail(supabase: SupabaseClient, driverUserId: string): Promise<string | null> {
+  const { data: user } = await supabase
+    .from('users')
+    .select('email')
+    .eq('id', driverUserId)
+    .maybeSingle()
+  return (user?.email as string | null)?.trim().toLowerCase() || null
+}
+
+/** True when a company is still waiting on this driver for a DOT application. */
+export async function driverHasOpenDotInvite(
+  supabase: SupabaseClient,
+  driverUserId: string,
+): Promise<boolean> {
+  const email = await driverEmail(supabase, driverUserId)
+  const { data, error } = await supabase
+    .from('application_invites')
+    .select('id')
+    .eq('target_block_type', DOT_BLOCK)
+    .in('status', OPEN_STATUSES)
+    .or(openDotInviteFilter(driverUserId, email))
+    .limit(1)
+
+  if (error) {
+    console.error('[DOT INVITES] open-invite lookup failed:', error.message)
+    return false
+  }
+  return (data?.length ?? 0) > 0
+}
 
 /**
  * For a driver who may have finished their DOT application before the invite
@@ -15,7 +56,7 @@ export async function completeDotOutreachInvitesIfApplicationDone(
   supabase: SupabaseClient,
   driverUserId: string,
 ): Promise<{ completed: number }> {
-  const applicationId = await findCompletedDriverApplicationId(supabase, driverUserId)
+  const applicationId = await findCompletedDotApplicationId(supabase, driverUserId)
   if (!applicationId) return { completed: 0 }
   return completeDotOutreachInvites(supabase, driverUserId, applicationId)
 }
@@ -45,23 +86,14 @@ export async function completeDotOutreachInvites(
   driverUserId: string,
   driverApplicationId: string,
 ): Promise<{ completed: number }> {
-  const { data: user } = await supabase
-    .from('users')
-    .select('email')
-    .eq('id', driverUserId)
-    .maybeSingle()
-  const email = (user?.email as string | null)?.trim().toLowerCase() || null
-
-  const match = email
-    ? `used_by_user_id.eq.${driverUserId},and(used_by_user_id.is.null,candidate_email.ilike.${email})`
-    : `used_by_user_id.eq.${driverUserId}`
+  const email = await driverEmail(supabase, driverUserId)
 
   const { data, error } = await supabase
     .from('application_invites')
     .select('id, company_id, created_by_user_id, candidate_name, used_by_user_id')
     .eq('target_block_type', DOT_BLOCK)
     .in('status', OPEN_STATUSES)
-    .or(match)
+    .or(openDotInviteFilter(driverUserId, email))
 
   if (error) {
     console.error('[DOT INVITES] lookup failed:', error.message)

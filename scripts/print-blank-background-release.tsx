@@ -200,6 +200,8 @@ function BlankDisclosure() {
             'State',
             'ZIP Code',
             'Email Address',
+            'Phone Number',
+            'Social Security Number',
           ].map((label) => (
             <View key={label} style={styles.field} wrap={false}>
               <Text style={styles.fieldLabel}>{label}</Text>

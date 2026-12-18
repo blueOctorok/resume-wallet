@@ -186,7 +186,7 @@ function AdminDashboardContent() {
       label: 'Candidates',
       tabs: [
         { id: 'candidates', label: 'All Candidates', icon: <UserCircle className='w-4 h-4' /> },
-        { id: 'dotApps', label: 'DOT Apps', icon: <ClipboardList className='w-4 h-4' /> },
+        { id: 'dotApps', label: 'Applications', icon: <ClipboardList className='w-4 h-4' /> },
         { id: 'resumes', label: 'Resumes', icon: <FileText className='w-4 h-4' /> },
         { id: 'mvr', label: 'MVR Orders', icon: <Car className='w-4 h-4' /> },
         { id: 'licenses', label: 'Licenses', icon: <IdCard className='w-4 h-4' /> },

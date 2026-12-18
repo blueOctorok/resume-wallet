@@ -7,6 +7,8 @@
  * once the migration is complete.
  */
 
+import type { DriverApplicationType } from '@/lib/driver-application-type'
+
 // Page navigation types - includes all possible pages across all roles
 export type PageType =
   | 'signin'
@@ -92,6 +94,8 @@ export interface DotApplicationRecord {
   blockchainTxHash: string | null
   blockchainApplicationId: string | null
   isComplete: boolean
+  /** Missing on older cached hub data, which reads as a DOT application. */
+  applicationType?: DriverApplicationType
   currentStep: number
   applicantName: string | null
   isInProgress: boolean

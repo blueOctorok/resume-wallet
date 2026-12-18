@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { resolveCompanyDqFile, type ResolveCompanyDqInput } from '@/lib/dq-file-status'
+import {
+  resolveCompanyDqFile,
+  resolveDriverDqFile,
+  type ResolveCompanyDqInput,
+} from '@/lib/dq-file-status'
 
 const empty: ResolveCompanyDqInput = {
   mvrOrders: [],
@@ -54,5 +58,30 @@ describe('mapOrderStatus via resolveCompanyDqFile', () => {
     })
     expect(item?.status).toBe('failed')
     expect(item?.refreshDue).toBe(false)
+  })
+})
+
+describe('dot_application item', () => {
+  const dotItem = (dotApplications: ResolveCompanyDqInput['dotApplications']) =>
+    resolveCompanyDqFile({ ...empty, dotApplications }).items.find((i) => i.id === 'dot_application')
+
+  it('counts a completed DOT application, including rows saved before the type existed', () => {
+    expect(dotItem([{ id: 'a1', isComplete: true, applicationType: 'dot' }])?.status).toBe('complete')
+    expect(dotItem([{ id: 'a1', isComplete: true }])?.status).toBe('complete')
+  })
+
+  it('does not count a completed non-DOT application as the §391.21 application', () => {
+    const company = dotItem([{ id: 'a1', isComplete: true, applicationType: 'non_dot' }])
+    expect(company?.status).toBe('missing')
+    expect(company?.artifactRef).toBeNull()
+    expect(company?.sourceChip).toBe('Non-DOT application on file')
+
+    const driver = resolveDriverDqFile({
+      ...empty,
+      pendingRequests: [],
+      dotApplications: [{ id: 'a1', isComplete: true, applicationType: 'non_dot' }],
+    }).items.find((i) => i.id === 'dot_application')
+    expect(driver?.status).toBe('missing')
+    expect(driver?.sourceChip).toBe('Non-DOT application on file')
   })
 })

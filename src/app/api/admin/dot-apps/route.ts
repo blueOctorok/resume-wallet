@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from('driver_applications')
-      .select('id, user_id, is_complete, current_step, verification_status, blockchain_tx_hash, created_at, updated_at', {
+      .select('id, user_id, application_type, is_complete, current_step, verification_status, blockchain_tx_hash, created_at, updated_at', {
         count: hasSearch ? undefined : 'exact',
       })
 

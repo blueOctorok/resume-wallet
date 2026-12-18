@@ -191,6 +191,7 @@ export function useJourneyProgress(): JourneyProgress {
       (hubStore.dotApplications.some((app) => app.isInProgress) ||
         (hubStore.stats?.inProgressDotApps ?? 0) > 0 ||
         currentForm > 1),
+    dotApplicationType: hubStore.dotApplications[0]?.applicationType ?? null,
     mvrComplete: hubStore.mvrRecords.some(mvrTerminal),
     hasMvrOrder: hubStore.mvrRecords.length > 0,
     pspComplete: hubStore.pspRecords.some(pspTerminal),

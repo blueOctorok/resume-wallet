@@ -10,6 +10,7 @@ import { jsPDF } from 'jspdf'
 import type { DotForm1Data, DotForm2Data, DotForm3Data, DotForm3Employer } from '@/lib/dot-form-mapper'
 import { historyGroupOf, orderHistoryEntries } from '@/lib/history-entry-order'
 import { DOT_SIGNATURE_DISCLAIMER } from '@/lib/dot-signature-disclaimer'
+import { applicationDocumentTitle } from '@/lib/driver-application-type'
 import { titleCaseName, formatPostalAddress, formatFreeformPostalAddress } from '@/lib/dot-application-format'
 
 type Rgb = [number, number, number]
@@ -24,6 +25,8 @@ export interface DotApplicationPdfInput {
   form1: DotForm1Data | null
   form2: DotForm2Data | null
   form3: DotForm3Data | null
+  /** Raw `driver_applications.application_type`. Missing reads as DOT. */
+  applicationType?: string | null
   createdAt?: string | null
   isComplete?: boolean
 }
@@ -313,7 +316,7 @@ export function generateDotApplicationPDF(
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(8)
   pdf.setTextColor(...IRONSIDE)
-  pdf.text('DOT APPLICATION  ·  49 CFR 391.21', margin, 15)
+  pdf.text(applicationDocumentTitle(input.applicationType).toUpperCase(), margin, 15)
 
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(20)

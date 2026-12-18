@@ -17,6 +17,7 @@ import {
   type DqItemDefinition,
   type DqItemId,
 } from '@/lib/dq-file-registry'
+import { isDotApplication } from '@/lib/driver-application-type'
 
 // ── Status vocabulary ──────────────────────────────────────────────────────
 
@@ -94,6 +95,8 @@ export interface DqConsentBundleInput {
 export interface DqDotApplicationInput {
   id: string
   isComplete: boolean
+  /** Raw `driver_applications.application_type`. Missing or null reads as DOT. */
+  applicationType?: string | null
   currentStep?: number | null
   updatedAt?: string | null
   createdAt?: string | null
@@ -158,6 +161,28 @@ export interface ResolveDriverDqInput {
 const TERMINAL_COMPLETE_ORDER = new Set(['completed', 'needs_review'])
 const PROCESSING_ORDER = new Set(['pending', 'processing'])
 const FAILED_ORDER = new Set(['failed', 'cancelled', 'expired', 'superseded'])
+
+const NON_DOT_ON_FILE_CHIP = 'Non-DOT application on file'
+
+/**
+ * The §391.21 item is only ever satisfied by a DOT application. A non-DOT one
+ * is the shorter form (no date of birth, SSN, driving record or 10-year
+ * history), so it is left out here and reported separately as `nonDotOnFile`.
+ */
+function summarizeDotApplications(all: DqDotApplicationInput[]) {
+  const apps = all
+    .filter((a) => isDotApplication(a.applicationType))
+    .sort((a, b) => {
+      const at = Date.parse(a.updatedAt || a.createdAt || '') || 0
+      const bt = Date.parse(b.updatedAt || b.createdAt || '') || 0
+      return bt - at
+    })
+  return {
+    apps,
+    complete: apps.find((a) => a.isComplete),
+    nonDotOnFile: apps.length === 0 && all.length > 0,
+  }
+}
 
 const EV_COMPLETE = new Set(['VERIFIED', 'PARTIALLY_VERIFIED'])
 const EV_IN_PROGRESS = new Set([
@@ -488,12 +513,7 @@ export function resolveCompanyDqFile(input: ResolveCompanyDqInput): DqFileSnapsh
         break
       }
       case 'dot_application': {
-        const apps = [...input.dotApplications].sort((a, b) => {
-          const at = Date.parse(a.updatedAt || a.createdAt || '') || 0
-          const bt = Date.parse(b.updatedAt || b.createdAt || '') || 0
-          return bt - at
-        })
-        const complete = apps.find((a) => a.isComplete)
+        const { apps, complete, nonDotOnFile } = summarizeDotApplications(input.dotApplications)
         if (complete) {
           items.push(
             baseItem(def, {
@@ -520,7 +540,7 @@ export function resolveCompanyDqFile(input: ResolveCompanyDqInput): DqFileSnapsh
               updatedAt: null,
               artifactRef: null,
               emptyHint,
-              sourceChip: 'Needs driver',
+              sourceChip: nonDotOnFile ? NON_DOT_ON_FILE_CHIP : 'Needs driver',
             }),
           )
         }
@@ -707,12 +727,7 @@ export function resolveDriverDqFile(input: ResolveDriverDqInput): DqFileSnapshot
         break
       }
       case 'dot_application': {
-        const apps = [...input.dotApplications].sort((a, b) => {
-          const at = Date.parse(a.updatedAt || a.createdAt || '') || 0
-          const bt = Date.parse(b.updatedAt || b.createdAt || '') || 0
-          return bt - at
-        })
-        const complete = apps.find((a) => a.isComplete)
+        const { apps, complete, nonDotOnFile } = summarizeDotApplications(input.dotApplications)
         if (complete) {
           items.push(
             baseItem(def, {
@@ -743,7 +758,7 @@ export function resolveDriverDqFile(input: ResolveDriverDqInput): DqFileSnapshot
               updatedAt: req?.updatedAt || req?.createdAt || null,
               artifactRef: req ? { kind: 'candidate_request', id: req.id } : null,
               emptyHint,
-              sourceChip: req ? 'Employer requested' : null,
+              sourceChip: req ? 'Employer requested' : nonDotOnFile ? NON_DOT_ON_FILE_CHIP : null,
             }),
           )
         }

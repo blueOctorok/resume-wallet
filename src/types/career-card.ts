@@ -7,6 +7,7 @@
  */
 
 import type { HubPendingEmployerScreening } from '@/lib/hub-document-types'
+import type { DriverApplicationType } from '@/lib/driver-application-type'
 
 // ── Section data shapes ──────────────────────────────────────────────────────
 // Each block type has a known payload shape. Using a discriminated union
@@ -30,6 +31,8 @@ export interface DotAppData {
   id: string
   status: string
   isComplete: boolean
+  /** Missing when the driver has not picked yet. */
+  applicationType?: DriverApplicationType
   createdAt: string
   /** Row last update — closer to on-chain confirmation time than createdAt */
   updatedAt?: string | null

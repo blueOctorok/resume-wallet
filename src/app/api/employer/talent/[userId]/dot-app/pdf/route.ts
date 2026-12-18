@@ -3,6 +3,7 @@ import { getStormUserIdFromRequest } from '@/lib/auth-session'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { loadDotAppForViewer } from '@/lib/load-dot-app-for-viewer'
 import { generateDotApplicationPDF } from '@/lib/dot-application-pdf'
+import { withheldIdentifierCopy } from '@/lib/driver-application-type'
 import type { DotForm1Data, DotForm2Data, DotForm3Data } from '@/lib/dot-form-mapper'
 
 /**
@@ -45,6 +46,7 @@ export async function GET(
         form1: app.form1 as unknown as DotForm1Data | null,
         form2: app.form2 as unknown as DotForm2Data | null,
         form3: app.form3 as unknown as DotForm3Data | null,
+        applicationType: app.applicationType,
         createdAt: app.createdAt,
         isComplete: app.isComplete,
       },
@@ -53,7 +55,7 @@ export async function GET(
         companyName: app.addressedToCompany,
         companyAddress: app.addressedToAddress,
         withheldNote: app.redactedFields.length
-          ? 'Social Security number, date of birth, and street addresses are held by the driver and released only through a consented screening order.'
+          ? withheldIdentifierCopy(app.applicationType).pdf
           : null,
       },
     )

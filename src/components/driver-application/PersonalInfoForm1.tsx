@@ -22,6 +22,7 @@ import {
 } from '@/lib/dot-field-provenance'
 import type { AttestationBadgeSummary } from '@/lib/dot-attestation-badge'
 import type { DotForm1Data } from '@/lib/dot-form-mapper'
+import type { DriverApplicationType } from '@/lib/driver-application-type'
 import { titleCaseName } from '@/lib/dot-application-format'
 import {
   DotFieldError,
@@ -93,6 +94,11 @@ interface PersonalInfoForm1Props {
   fieldProvenance?: DotForm1FieldProvenance | null
   /** Active attestations for honesty-tier badge upgrades */
   attestations?: AttestationBadgeSummary[]
+  /**
+   * `non_dot` hides what only 49 CFR 391.21 asks for: date of birth, SSN, the
+   * 3-year address history, the med card, and the 391.15 disqualification questions.
+   */
+  applicationType?: DriverApplicationType
 }
 
 export default function PersonalInfoForm1({
@@ -103,8 +109,10 @@ export default function PersonalInfoForm1({
   onSaveProgress,
   fieldProvenance = null,
   attestations = [],
+  applicationType = 'dot',
 }: PersonalInfoForm1Props) {
   const { theme } = useTheme()
+  const isNonDot = applicationType === 'non_dot'
   const [currentStep, setCurrentStep] = useState(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const lockedPaths = getLockedPaths(fieldProvenance)
@@ -371,7 +379,9 @@ export default function PersonalInfoForm1({
         newErrors.lastName = 'Last name is required'
       if (!formData.phone.trim()) newErrors.phone = 'Phone number is required'
       if (!formData.email.trim()) newErrors.email = 'Email is required'
-      if (!formData.dateOfBirth) {
+      if (isNonDot) {
+        // A non-DOT application does not ask for date of birth or SSN.
+      } else if (!formData.dateOfBirth) {
         newErrors.dateOfBirth = 'Date of birth is required'
       } else {
         const dob = new Date(formData.dateOfBirth)
@@ -390,7 +400,7 @@ export default function PersonalInfoForm1({
           }
         }
       }
-      if (!formData.socialSecurity.trim())
+      if (!isNonDot && !formData.socialSecurity.trim())
         newErrors.socialSecurity = 'Social Security Number is required'
       if (!formData.dateOfApplication)
         newErrors.dateOfApplication = 'Application date is required'
@@ -408,6 +418,11 @@ export default function PersonalInfoForm1({
         newErrors.currentMailingState = 'Current state is required'
       if (!formData.currentMailing?.zipCode?.trim())
         newErrors.currentMailingZip = 'Current ZIP code is required'
+    }
+
+    // The 3-year residency history is a DOT rule (391.21(b)(3)). A non-DOT
+    // application stops at the current address.
+    if (step === 2 && !isNonDot) {
       if (!formData.currentMailing?.yearsAtAddress?.trim())
         newErrors.currentMailingYears = 'Years at address is required'
 
@@ -447,7 +462,9 @@ export default function PersonalInfoForm1({
       if (totalYears > 0 && totalYears < 3) {
         newErrors.totalYears = `You must provide at least 3 years of residency history. Currently showing ${totalYears.toFixed(1)} years total.`
       }
-    } else if (step === 3) {
+    }
+
+    if (step === 3) {
       // License Information validation - validate all current licenses
       formData.currentLicenses?.forEach((license, index) => {
         if (!license.state?.trim())
@@ -483,7 +500,10 @@ export default function PersonalInfoForm1({
               'Expiration date is required'
         }
       })
+    }
 
+    // Med card and the 391.15 disclosures are DOT-only.
+    if (step === 3 && !isNonDot) {
       const med = formData.medicalQualification || EMPTY_MEDICAL_QUALIFICATION
       if (!med.hasValidMedicalCertificate) {
         newErrors.hasValidMedicalCertificate =
@@ -866,47 +886,49 @@ export default function PersonalInfoForm1({
         </div>
       </div>
 
-      {/* Date and SSN Section */}
-      <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-        <div>
-          <label
-            className={`block text-sm font-medium mb-2 ${labelClass}`}
-          >
-            DATE OF BIRTH
-          </label>
-          <input
-            type='date'
-            value={formData.dateOfBirth}
-            onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
-            disabled={isLocked('dateOfBirth')}
-            readOnly={isLocked('dateOfBirth')}
-            className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${
-              isLocked('dateOfBirth') ? lockedInputClass : ''
-            }`}
-          />
-          {lockEntry('dateOfBirth') && <VerifiedFieldBadge entry={lockEntry('dateOfBirth')!} attestations={attestations} />}
-          {errors.dateOfBirth && (
-            <p className='mt-1 text-sm text-red-600'>{errors.dateOfBirth}</p>
-          )}
-          {errors.dateOfBirthAge && (
-            <p className='mt-1 text-sm text-red-600'>{errors.dateOfBirthAge}</p>
-          )}
+      {/* Date and SSN Section — DOT only (391.21(b)(2)) */}
+      {!isNonDot && (
+        <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+          <div>
+            <label
+              className={`block text-sm font-medium mb-2 ${labelClass}`}
+            >
+              DATE OF BIRTH
+            </label>
+            <input
+              type='date'
+              value={formData.dateOfBirth}
+              onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
+              disabled={isLocked('dateOfBirth')}
+              readOnly={isLocked('dateOfBirth')}
+              className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${
+                isLocked('dateOfBirth') ? lockedInputClass : ''
+              }`}
+            />
+            {lockEntry('dateOfBirth') && <VerifiedFieldBadge entry={lockEntry('dateOfBirth')!} attestations={attestations} />}
+            {errors.dateOfBirth && (
+              <p className='mt-1 text-sm text-red-600'>{errors.dateOfBirth}</p>
+            )}
+            {errors.dateOfBirthAge && (
+              <p className='mt-1 text-sm text-red-600'>{errors.dateOfBirthAge}</p>
+            )}
+          </div>
+          <div>
+            <label
+              className={`block text-sm font-medium mb-2 ${labelClass}`}
+            >
+              SOCIAL SECURITY #
+            </label>
+            <SSNInput
+              value={formData.socialSecurity}
+              onChange={(value) => handleInputChange('socialSecurity', value)}
+              placeholder='000-00-0000'
+              className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${dotErrorInputClass(!!errors.socialSecurity)}`}
+            />
+            <DotFieldError message={errors.socialSecurity} />
+          </div>
         </div>
-        <div>
-          <label
-            className={`block text-sm font-medium mb-2 ${labelClass}`}
-          >
-            SOCIAL SECURITY #
-          </label>
-          <SSNInput
-            value={formData.socialSecurity}
-            onChange={(value) => handleInputChange('socialSecurity', value)}
-            placeholder='000-00-0000'
-            className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${dotErrorInputClass(!!errors.socialSecurity)}`}
-          />
-          <DotFieldError message={errors.socialSecurity} />
-        </div>
-      </div>
+      )}
 
       {/* Application Details Section */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
@@ -990,13 +1012,15 @@ export default function PersonalInfoForm1({
         <h2
           className={`text-xl font-bold mb-2 ${isDarkTheme(theme) ? 'text-white' : 'text-gray-900'}`}
         >
-          PREVIOUS THREE YEARS RESIDENCY
+          {isNonDot ? 'CURRENT ADDRESS' : 'PREVIOUS THREE YEARS RESIDENCY'}
         </h2>
-        <p
-          className={`text-sm ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
-        >
-          Attach additional sheet if more space is needed
-        </p>
+        {!isNonDot && (
+          <p
+            className={`text-sm ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
+          >
+            Attach additional sheet if more space is needed
+          </p>
+        )}
       </div>
 
       {/* Current Mailing Address */}
@@ -1082,29 +1106,40 @@ export default function PersonalInfoForm1({
             <DotFieldError message={errors.currentMailingZip} />
           </div>
         </div>
-        <div className='grid grid-cols-1 md:grid-cols-5 gap-4'>
-          <div className='md:col-start-5'>
-            <label
-              className={`block text-sm font-medium mb-2 ${labelClass}`}
-            >
-              # OF YEARS AT ADDRESS
-            </label>
-            <input
-              type='text'
-              value={formData.currentMailing.yearsAtAddress}
-              onChange={(e) =>
-                handleInputChange('currentMailing', {
-                  ...formData.currentMailing,
-                  yearsAtAddress: e.target.value,
-                })
-              }
-              className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${dotErrorInputClass(!!errors.currentMailingYears)}`}
-            />
-            <DotFieldError message={errors.currentMailingYears} />
+        {!isNonDot && (
+          <div className='grid grid-cols-1 md:grid-cols-5 gap-4'>
+            <div className='md:col-start-5'>
+              <label
+                className={`block text-sm font-medium mb-2 ${labelClass}`}
+              >
+                # OF YEARS AT ADDRESS
+              </label>
+              <input
+                type='text'
+                value={formData.currentMailing.yearsAtAddress}
+                onChange={(e) =>
+                  handleInputChange('currentMailing', {
+                    ...formData.currentMailing,
+                    yearsAtAddress: e.target.value,
+                  })
+                }
+                className={`w-full px-4 py-3 border rounded-lg ${inputBaseClass} ${dotErrorInputClass(!!errors.currentMailingYears)}`}
+              />
+              <DotFieldError message={errors.currentMailingYears} />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
+      {!isNonDot && renderAddressHistory()}
+    </div>
+  )
+
+  // DOT only — the 3-year total and the previous addresses that make it up.
+  // Split out of renderResidencyHistory in place (indentation unchanged) so a
+  // non-DOT application can leave it off.
+  const renderAddressHistory = () => (
+    <>
       {/* Total Years Validation Message */}
       {(() => {
         const currentYears = parseFloat(formData.currentMailing?.yearsAtAddress || '0') || 0
@@ -1290,7 +1325,7 @@ export default function PersonalInfoForm1({
           + Add Previous Address
         </button>
       </div>
-    </div>
+    </>
   )
 
   const renderLicenseInformation = () => (
@@ -1304,11 +1339,17 @@ export default function PersonalInfoForm1({
         <p
           className={`text-sm ${isDarkTheme(theme) ? 'text-gray-400' : 'text-gray-600'}`}
         >
-          No person who operates a commercial motor vehicle shall at any time
-          have more than one driver's license (49 CFR 383.21). I certify that I
-          do not have more than one motor vehicle license, the information for
-          which is listed below. Include all licenses held for the past 3 years;
-          attach additional sheets if needed.
+          {isNonDot ? (
+            <>List the driver&rsquo;s license you hold now. Add any other license you held in the past 3 years.</>
+          ) : (
+            <>
+              No person who operates a commercial motor vehicle shall at any time
+              have more than one driver's license (49 CFR 383.21). I certify that I
+              do not have more than one motor vehicle license, the information for
+              which is listed below. Include all licenses held for the past 3 years;
+              attach additional sheets if needed.
+            </>
+          )}
         </p>
       </div>
 
@@ -1640,6 +1681,14 @@ export default function PersonalInfoForm1({
         </button>
       </div>
 
+      {!isNonDot && renderDotLicenseDisclosures()}
+    </div>
+  )
+
+  // DOT only — med card and the 49 CFR 391.15 questions. Split out of
+  // renderLicenseInformation in place (indentation unchanged).
+  const renderDotLicenseDisclosures = () => (
+    <>
       {/* Med card — uses DotForm1Data.medicalQualification (same fields as career card preview) */}
       <div
         className={`mt-10 pt-8 border-t space-y-4 ${
@@ -1994,7 +2043,7 @@ export default function PersonalInfoForm1({
           )}
         </div>
       </div>
-    </div>
+    </>
   )
 
   const cardClass = DOT_PAPER_CARD

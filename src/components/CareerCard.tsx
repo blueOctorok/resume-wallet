@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import VaultHorizontalVaultShell from '@/components/ui/VaultHorizontalVaultShell'
 import { careerCardInsetPanelClass } from '@/lib/career-card-styles'
 import type { MvrResultsSummary } from '@/types/career-card'
+import { applicationTypeLabel } from '@/lib/driver-application-type'
 import {
   Mail,
   Phone,
@@ -108,6 +109,8 @@ export interface CareerCardData {
     id: string
     status: string
     isComplete: boolean
+    /** Missing reads as a DOT application. */
+    applicationType?: 'dot' | 'non_dot'
     createdAt: string
     /** @deprecated Legacy Base hash-seal — never surface as issuer/blockchain verified */
     blockchainTxHash?: string | null
@@ -582,7 +585,11 @@ export default function CareerCard({
       {/* DOT Application — drivers only */}
       {isDriver && (
         <Section
-          title="DOT Application"
+          title={
+            data.driverApplication?.applicationType === 'non_dot'
+              ? applicationTypeLabel('non_dot')
+              : 'DOT Application'
+          }
           icon={<ClipboardCheck className="w-4 h-4" />}
           theme={theme}
           action={

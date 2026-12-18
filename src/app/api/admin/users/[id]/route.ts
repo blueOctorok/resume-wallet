@@ -59,7 +59,7 @@ export async function GET(
         .order('created_at', { ascending: false })
         .then(r => r.data),
       supabase.from('driver_applications')
-        .select('id, is_complete, current_step, verification_status, created_at')
+        .select('id, application_type, is_complete, current_step, verification_status, created_at')
         .eq('user_id', id).order('created_at', { ascending: false }).then(r => r.data),
       supabase.from('mvr_orders')
         .select('id, status, dl_state, created_at')

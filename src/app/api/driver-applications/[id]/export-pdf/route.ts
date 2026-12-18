@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { getStormUserIdFromRequest } from '@/lib/auth-session'
 import { generateDotApplicationPDF } from '@/lib/dot-application-pdf'
+import { isDotApplication } from '@/lib/driver-application-type'
+import { hideDotOnlyAnswers } from '@/lib/non-dot-application-view'
 import type { DotForm1Data, DotForm2Data, DotForm3Data } from '@/lib/dot-form-mapper'
 
 /**
@@ -33,7 +35,7 @@ export async function GET(
       return NextResponse.json({ error: 'Application not found' }, { status: 404 })
     }
 
-    const ad = (app.application_data || {}) as Record<string, unknown>
+    const ad = hideDotOnlyAnswers(app.application_data, app.application_type)
 
     const { data: userProfile } = await supabase
       .from('user_profiles')
@@ -51,6 +53,7 @@ export async function GET(
         form1: (ad.form1 as DotForm1Data | undefined) ?? null,
         form2: (ad.form2 as DotForm2Data | undefined) ?? null,
         form3: (ad.form3 as DotForm3Data | undefined) ?? null,
+        applicationType: app.application_type,
         createdAt: app.created_at,
         isComplete: Boolean(app.is_complete),
       },
@@ -58,7 +61,7 @@ export async function GET(
     )
 
     const safe = candidateName.replace(/[^\w\s-]/g, '').replace(/\s+/g, '_').slice(0, 40)
-    const filename = `DOT_Application_${safe}.pdf`
+    const filename = `${isDotApplication(app.application_type) ? 'DOT' : 'Non-DOT'}_Application_${safe}.pdf`
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,

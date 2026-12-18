@@ -34,6 +34,8 @@ export interface ConstructSectionWrapperProps {
   doc: HubDocument | null
   hub: HubDocumentsHandle
   onNavigateToBlock: (blockType: string) => void
+  /** Replaces the registry label when this block's document has its own name. */
+  label?: string
 }
 
 export default function ConstructSectionWrapper({
@@ -43,6 +45,7 @@ export default function ConstructSectionWrapper({
   doc,
   hub,
   onNavigateToBlock,
+  label,
 }: ConstructSectionWrapperProps) {
   const setCurrentPage = useUIStore((s) => s.setCurrentPage)
   const setEditingResumeId = useUIStore((s) => s.setEditingResumeId)
@@ -115,7 +118,7 @@ export default function ConstructSectionWrapper({
                   isDark ? 'text-[#f15a2b]' : 'text-[#f15a2b]',
                 )}
               >
-                {getBlockDefinition(blockType)?.label ?? blockType}
+                {label ?? getBlockDefinition(blockType)?.label ?? blockType}
               </p>
               {doc &&
                 (doc.type === 'mvr' || doc.type === 'psp' || doc.type === 'screening_consent') &&

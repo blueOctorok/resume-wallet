@@ -27,6 +27,14 @@ import {
   onlyFilledProfileFields,
 } from '@/lib/resume-to-dot-prefill'
 import type { DotForm1Data, DotForm2Data, DotForm3Data } from '@/lib/dot-form-mapper'
+import Button from '@/components/ui/Button'
+import ApplicationTypeModal from '@/components/driver-application/ApplicationTypeModal'
+import {
+  applicationTypeLabel,
+  normalizeApplicationType,
+  parseApplicationType,
+  type DriverApplicationType,
+} from '@/lib/driver-application-type'
 
 // Dynamic imports for code-splitting
 const PersonalInfoForm1 = dynamic(
@@ -69,6 +77,8 @@ interface DotApplicationFlowProps {
  * DotApplicationFlow - Self-contained DOT application feature.
  *
  * Owns:
+ * - The DOT / non-DOT choice (a non-DOT application is Form 1 + Form 3 with
+ *   the DOT-only parts hidden; it has no Form 2)
  * - Form 1 / 2 / 3 rendering and step navigation
  * - AI prefill (resume upload)
  * - Profile prefill (from unified driver profile)
@@ -103,6 +113,14 @@ export default function DotApplicationFlow({
     'idle' | 'loading' | 'applied' | 'unavailable' | 'error'
   >('idle')
   const mvrPrefillAttemptedRef = useRef(false)
+  /**
+   * "Which application?" modal. `first` = nothing chosen yet, so closing it
+   * leaves the page. `change` = switching the type of an existing application.
+   */
+  const [typeChooserMode, setTypeChooserMode] = useState<'first' | 'change' | null>(null)
+  /** A company is waiting on the DOT application, so non-DOT is not a way to finish that request. */
+  const [dotInviteOpen, setDotInviteOpen] = useState(false)
+  const isNonDot = dotApp.applicationType === 'non_dot'
   /** Attestation summaries for honesty-tier DOT field badges (no raw JWTs). */
   const [attestationSummaries, setAttestationSummaries] = useState<AttestationBadgeSummary[]>(
     [],
@@ -180,20 +198,49 @@ export default function DotApplicationFlow({
       try {
         await new Promise((r) => setTimeout(r, 80))
         if (cancelled) return
+
+        // Writes `dot` onto a row that has no type, because a company asked for
+        // the DOT application. Called after the store has the driver's answers.
+        const saveLockedDotType = async () => {
+          const store = useDotApplicationStore.getState()
+          store.setApplicationType('dot')
+          const save = await fetch('/api/driver-applications/save-progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              form1Data: store.form1Data,
+              form2Data: store.form2Data,
+              form3Data: store.form3Data,
+              currentStep: store.currentForm || 1,
+              applicationType: 'dot',
+            }),
+          })
+          if (!save.ok) throw new Error(`save-progress ${save.status}`)
+        }
         const res = await fetch('/api/driver-applications/save-progress', {
           headers: { 'x-wallet-address': w },
         })
         if (!res.ok || cancelled) return
         const json = (await res.json()) as {
+          openDotInvite?: boolean
           application?: {
             id: string
             application_data?: { form1?: unknown; form2?: unknown; form3?: unknown }
             current_step?: number
             is_complete?: boolean
+            application_type?: string | null
           } | null
         }
         const app = json.application
         const ad = app?.application_data
+        const openDotInvite = Boolean(json.openDotInvite)
+        if (!cancelled) setDotInviteOpen(openDotInvite)
+        const picked = parseApplicationType(app?.application_type)
+        // No row yet, or a row something else created (a license scan) before
+        // the driver picked. A company waiting on the DOT application does not
+        // get a choice: only that application closes their invite.
+        const lockToDot = !picked && openDotInvite
+        if (!picked && !lockToDot) setTypeChooserMode('first')
         // No server draft — drop leftover persist (Fill test data / submitted from another login).
         if (!app || !ad || (!ad.form1 && !ad.form2 && !ad.form3)) {
           const store = useDotApplicationStore.getState()
@@ -206,6 +253,10 @@ export default function DotApplicationFlow({
           ) {
             store.resetApplication()
           }
+          // A driver can pick a type and leave before answering anything. The
+          // row then has a type and no answers, and the type still has to load.
+          store.setApplicationType(picked ?? 'dot')
+          if (lockToDot && !cancelled) await saveLockedDotType()
           return
         }
 
@@ -220,6 +271,7 @@ export default function DotApplicationFlow({
           form3: (f3 ?? (ad.form3 as object)) ?? null,
           currentStep: formStep,
           isComplete: Boolean(app.is_complete),
+          applicationType: normalizeApplicationType(app.application_type),
         })
         lastSavedDataRef.current = {
           form1: ad.form1 ?? null,
@@ -227,6 +279,7 @@ export default function DotApplicationFlow({
           form3: f3 ?? ad.form3 ?? null,
         }
         useDotApplicationStore.getState().incrementFormResetKey()
+        if (lockToDot && !cancelled) await saveLockedDotType()
       } catch (e) {
         console.warn('[DOT] Server bootstrap failed', e)
       } finally {
@@ -503,6 +556,7 @@ export default function DotApplicationFlow({
               form2Data: dotApp.form2Data,
               form3Data: dotApp.form3Data,
               currentStep: dotApp.currentForm,
+              applicationType: dotApp.applicationType,
             }),
           })
         } catch (dbErr) {
@@ -537,16 +591,75 @@ export default function DotApplicationFlow({
         return false
       }
     },
-    [sessionUserId, dotApp.form1Data, dotApp.form2Data, dotApp.form3Data, dotApp.currentForm, startSync, syncSuccess, syncError]
+    [sessionUserId, dotApp.form1Data, dotApp.form2Data, dotApp.form3Data, dotApp.currentForm, dotApp.applicationType, startSync, syncSuccess, syncError]
   )
 
   const handleFormNavigation = useCallback(
     async (formNumber: number) => {
       await saveAllFormsToProfile()
-      dotApp.setCurrentForm(formNumber)
+      // Form 1 ends with "go to form 2". A non-DOT application has no Form 2
+      // (driving record, accidents, drug and alcohol), so it goes on to Form 3.
+      dotApp.setCurrentForm(isNonDot && formNumber === 2 ? 3 : formNumber)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [saveAllFormsToProfile, dotApp.setCurrentForm]
+    [saveAllFormsToProfile, dotApp.setCurrentForm, isNonDot]
+  )
+
+  /**
+   * The driver picked DOT or non-DOT. Saved right away so the choice sticks
+   * even if they leave before filling anything in.
+   *
+   * Switching an existing application clears the signature: they signed the
+   * other application. The server also marks the row not-submitted when the
+   * type changes, so the two cannot disagree.
+   */
+  const handleApplicationTypeSelected = useCallback(
+    (type: DriverApplicationType) => {
+      const store = useDotApplicationStore.getState()
+      // Their invite only closes on a DOT application.
+      if (dotInviteOpen && type === 'non_dot') {
+        setTypeChooserMode(null)
+        return
+      }
+      const isSwitch = typeChooserMode === 'change' && type !== store.applicationType
+      setTypeChooserMode(null)
+      if (typeChooserMode === 'change' && !isSwitch) return
+
+      const form3Data =
+        isSwitch && store.form3Data
+          ? { ...store.form3Data, applicantSignature: '', signatureDate: '', signedAt: '' }
+          : store.form3Data
+
+      store.setApplicationType(type)
+      if (isSwitch) {
+        store.setForm3Data(form3Data)
+        store.setHasSubmittedApplication(false)
+        store.setCurrentForm(1)
+        store.incrementFormResetKey()
+      }
+
+      fetch('/api/driver-applications/save-progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          form1Data: store.form1Data,
+          form2Data: store.form2Data,
+          form3Data,
+          currentStep: isSwitch ? 1 : store.currentForm,
+          applicationType: type,
+        }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error(`save-progress ${res.status}`)
+          lastSavedDataRef.current = {
+            form1: store.form1Data,
+            form2: store.form2Data,
+            form3: form3Data,
+          }
+        })
+        .catch((err) => console.warn('[DOT] Could not save the application type yet:', err))
+    },
+    [typeChooserMode, dotInviteOpen],
   )
 
   const handleDriverApplicationCompleted = useCallback(async () => {
@@ -560,7 +673,8 @@ export default function DotApplicationFlow({
         dotApp.setIsSubmitting(false)
         return
       }
-      if (!dotApp.form1Data || !dotApp.form2Data || !dotApp.form3Data) {
+      // A non-DOT application has no Form 2.
+      if (!dotApp.form1Data || !dotApp.form3Data || (!isNonDot && !dotApp.form2Data)) {
         alert('Please complete all forms before submitting.')
         dotApp.setIsSubmitting(false)
         return
@@ -576,6 +690,7 @@ export default function DotApplicationFlow({
           form1Data: dotApp.form1Data,
           form2Data: dotApp.form2Data,
           form3Data: dotApp.form3Data,
+          applicationType: dotApp.applicationType,
         }),
       })
       if (!completeResponse.ok) {
@@ -618,7 +733,7 @@ export default function DotApplicationFlow({
     }
   }, [
     sessionUserId,
-    dotApp.form1Data, dotApp.form2Data, dotApp.form3Data,
+    dotApp.form1Data, dotApp.form2Data, dotApp.form3Data, dotApp.applicationType, isNonDot,
     dotApp.isSubmitting, dotApp.setIsSubmitting, dotApp.setSubmissionError,
     dotApp.setCurrentForm, dotApp.completeApplication,
     setShowEmploymentVerification,
@@ -677,7 +792,7 @@ export default function DotApplicationFlow({
   const handleNavigateBack = useCallback(() => {
     if (dotApp.hasUnsavedChanges) {
       const confirmed = window.confirm(
-        'You have unsaved changes in your DOT application. Are you sure you want to leave?\n\nYour changes will be lost.'
+        'You have unsaved changes in your application. Are you sure you want to leave?\n\nYour changes will be lost.'
       )
       if (!confirmed) return
     }
@@ -722,14 +837,16 @@ export default function DotApplicationFlow({
 
   const renderFormStepTabs = () => {
     if (dotApp.isApplicationCompleted || showEmploymentVerification) return null
+    // `id` is the form to open. The section number shown is the tab's position,
+    // so a non-DOT application reads "Section 1, Section 2" with no gap.
     const steps = [
-      { id: 1, label: 'Section 1', short: 'Personal', sublabel: 'Personal Info' },
-      { id: 2, label: 'Section 2', short: 'Driving', sublabel: 'Driving & Records' },
-      { id: 3, label: 'Section 3', short: 'Employment', sublabel: 'Employment & Signature' },
+      { id: 1, short: 'Personal', sublabel: 'Personal Info' },
+      ...(isNonDot ? [] : [{ id: 2, short: 'Driving', sublabel: 'Driving & Records' }]),
+      { id: 3, short: 'Employment', sublabel: 'Employment & Signature' },
     ]
     return (
-      <div className='mb-6 grid grid-cols-3 gap-1.5'>
-        {steps.map((step) => (
+      <div className={`mb-6 grid gap-1.5 ${isNonDot ? 'grid-cols-2' : 'grid-cols-3'}`}>
+        {steps.map((step, position) => (
           <button
             key={step.id}
             type='button'
@@ -741,8 +858,8 @@ export default function DotApplicationFlow({
             }`}
           >
             <div className='text-xs font-bold leading-tight sm:text-base'>
-              <span className='sm:hidden'>{step.id}</span>
-              <span className='hidden sm:inline'>{step.label}</span>
+              <span className='sm:hidden'>{position + 1}</span>
+              <span className='hidden sm:inline'>Section {position + 1}</span>
             </div>
             <div className='mt-0.5 text-[10px] font-medium leading-tight sm:text-sm'>
               <span className='sm:hidden'>{step.short}</span>
@@ -777,7 +894,7 @@ export default function DotApplicationFlow({
               store.setIsApplicationCompleted(false)
             })
           }}
-          blockchainData={dotApp.blockchainData}
+          applicationType={dotApp.applicationType}
         />
       )
     }
@@ -810,19 +927,19 @@ export default function DotApplicationFlow({
       sessionUserId: sessionUserId ?? undefined,
       onSaveProgress: saveAllFormsToProfile,
     }
+    const form1 = (
+      <PersonalInfoForm1
+        key={formKey}
+        {...formProps}
+        onDataChange={dotApp.setForm1Data}
+        initialData={dotApp.form1Data}
+        fieldProvenance={form1Provenance}
+        attestations={attestationSummaries}
+        applicationType={dotApp.applicationType}
+      />
+    )
 
     switch (dotApp.currentForm) {
-      case 1:
-        return (
-          <PersonalInfoForm1
-            key={formKey}
-            {...formProps}
-            onDataChange={dotApp.setForm1Data}
-            initialData={dotApp.form1Data}
-            fieldProvenance={form1Provenance}
-            attestations={attestationSummaries}
-          />
-        )
       case 2:
         return (
           <PersonalInfoForm2
@@ -843,19 +960,11 @@ export default function DotApplicationFlow({
             onDataChange={dotApp.setForm3Data}
             initialData={dotApp.form3Data}
             attestations={attestationSummaries}
+            applicationType={dotApp.applicationType}
           />
         )
       default:
-        return (
-          <PersonalInfoForm1
-            key={formKey}
-            {...formProps}
-            onDataChange={dotApp.setForm1Data}
-            initialData={dotApp.form1Data}
-            fieldProvenance={form1Provenance}
-            attestations={attestationSummaries}
-          />
-        )
+        return form1
     }
   }
 
@@ -956,7 +1065,8 @@ export default function DotApplicationFlow({
               </p>
             </div>
           )}
-          {!dotApp.isApplicationCompleted && (
+          {/* The meter scores DOT sections (crashes, inspections) a non-DOT application does not have. */}
+          {!dotApp.isApplicationCompleted && !isNonDot && (
             <div className='max-w-4xl mx-auto mb-6'>
               <DotVerifiedMeter
                 coverage={computeDotVerifiedCoverage(
@@ -987,9 +1097,39 @@ export default function DotApplicationFlow({
               </button>
             </div>
           )}
+          {!dotApp.isApplicationCompleted && !dotApp.isSubmitting && (
+            <div className='mb-4 flex items-center justify-between gap-3'>
+              <div>
+                <p className='text-sm font-semibold text-[#173150]'>
+                  {applicationTypeLabel(dotApp.applicationType)}
+                </p>
+                {dotInviteOpen && (
+                  <p className='mt-0.5 text-xs text-[#5c6166]'>
+                    {isNonDot
+                      ? 'A company asked for the DOT application. Switch to it to finish their request. This one leaves it open.'
+                      : 'A company asked for the DOT application, so this one stays a DOT application.'}
+                  </p>
+                )}
+              </div>
+              {!(dotInviteOpen && !isNonDot) && (
+                <Button variant='ghost' size='sm' onClick={() => setTypeChooserMode('change')}>
+                  Change type
+                </Button>
+              )}
+            </div>
+          )}
           {renderFormStepTabs()}
           {renderFormContent()}
         </HubSectionPanel>
+      )}
+
+      {typeChooserMode && (
+        <ApplicationTypeModal
+          currentType={typeChooserMode === 'change' ? dotApp.applicationType : undefined}
+          onSelect={handleApplicationTypeSelected}
+          // Nothing chosen yet means there is no application to show behind the modal.
+          onClose={typeChooserMode === 'first' ? onBack : () => setTypeChooserMode(null)}
+        />
       )}
 
       {/* Profile conflict modal */}

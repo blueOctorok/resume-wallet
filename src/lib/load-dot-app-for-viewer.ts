@@ -13,11 +13,14 @@ import { companyCanViewDotApplication, getEmployerCompanyAccess } from '@/lib/em
 import { releasesDriverIdentifiers } from '@/lib/company-account-tier'
 import { projectDotAppForEmployer } from '@/lib/redact-dot-app'
 import { formatCompanyMailingAddress } from '@/lib/dot-application-format'
+import { normalizeApplicationType, type DriverApplicationType } from '@/lib/driver-application-type'
+import { hideDotOnlyAnswers } from '@/lib/non-dot-application-view'
 
 type Json = Record<string, unknown>
 
 export interface DotAppForViewer {
   id: string
+  applicationType: DriverApplicationType
   isComplete: boolean
   currentStep: number | null
   createdAt: string
@@ -65,7 +68,7 @@ export async function loadDotAppForViewer(
 
   let appQuery = supabase
     .from('driver_applications')
-    .select('id, is_complete, current_step, application_data, created_at, updated_at')
+    .select('id, application_type, is_complete, current_step, application_data, created_at, updated_at')
     .eq('user_id', candidateUserId)
 
   appQuery = applicationId
@@ -82,9 +85,11 @@ export async function loadDotAppForViewer(
     return { ok: false, status: 404, error: 'No DOT application found' }
   }
 
-  const appData = (app.application_data ?? {}) as Json
+  // A non-DOT application never shows the DOT-only answers, to the driver or a company.
+  const appData = hideDotOnlyAnswers(app.application_data, app.application_type) as Json
   const base = {
     id: app.id as string,
+    applicationType: normalizeApplicationType(app.application_type),
     isComplete: Boolean(app.is_complete),
     currentStep: (app.current_step as number | null) ?? null,
     createdAt: app.created_at as string,

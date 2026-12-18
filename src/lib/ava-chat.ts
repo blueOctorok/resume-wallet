@@ -59,6 +59,18 @@ export interface StormiResponse {
  * Each block type has its own "complete" condition based on
  * what data actually exists in the store.
  */
+/** The application block keeps its registry name until the driver picks non-DOT. */
+function stormiBlockLabel(
+  blockType: string,
+  definitionLabel: string | undefined,
+  applications: Array<{ applicationType?: string | null }>,
+): string {
+  if (blockType === 'driver-dot-application' && applications.some((app) => app.applicationType === 'non_dot')) {
+    return 'Non-DOT application'
+  }
+  return definitionLabel ?? blockType
+}
+
 function deriveBlockStatus(
   blockType: string,
   hubStore: {
@@ -172,7 +184,7 @@ export function useHubContext(): HubContext {
         const st = deriveBlockStatus(b.blockType, hubStore)
         return {
           blockType: b.blockType,
-          label: b.definition?.label ?? b.blockType,
+          label: stormiBlockLabel(b.blockType, b.definition?.label, hubStore.dotApplications),
           hint:
             st === 'in-progress'
               ? 'In progress — finish the remaining steps.'
@@ -195,7 +207,7 @@ export function useHubContext(): HubContext {
     extraContext: onboarding?.extraContext ?? null,
     installedBlocks: installedBlocks.map((b) => ({
       blockType: b.blockType,
-      label: b.definition?.label ?? b.blockType,
+      label: stormiBlockLabel(b.blockType, b.definition?.label, dotApplications),
       status: deriveBlockStatus(b.blockType, hubStore),
     })),
     cardViewsThisWeek: stats?.careerCardViewsThisWeek,

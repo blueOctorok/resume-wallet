@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabaseClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/lib/admin-auth'
+import { hideDotOnlyAnswers } from '@/lib/non-dot-application-view'
 
 /**
  * GET /api/admin/dot-apps/[id]
@@ -36,10 +37,14 @@ export async function GET(
 
     const profileName = [up?.first_name, up?.last_name].filter(Boolean).join(' ').trim() || null
 
+    // The saved row keeps DOT-only answers after a switch. This response is the
+    // application they submitted, so those answers stay off a non-DOT one.
+    const { application_data: savedAnswers, ...appRest } = app
     return NextResponse.json({
       success: true,
       dotApp: {
-        ...app,
+        ...appRest,
+        application_data: hideDotOnlyAnswers(savedAnswers, app.application_type),
         legacyWalletAddress: user?.wallet_address,
         email: user?.email,
         userName: profileName,

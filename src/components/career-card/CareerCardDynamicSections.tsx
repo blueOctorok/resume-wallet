@@ -12,7 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import Button from '@/components/ui/Button'
-import type { CareerCardMode, CareerCardSection } from '@/types/career-card'
+import type { CareerCardMode, CareerCardSection, DotAppData } from '@/types/career-card'
+import { applicationTypeLabel } from '@/lib/driver-application-type'
 import { isCareerCardOwnerMode } from '@/types/career-card'
 import { isCoreBlock, getBlockDefinition, getDriverFeatureCtas } from '@/lib/block-registry'
 import { groupSectionsByCardPage } from '@/lib/career-card-pages'
@@ -29,6 +30,13 @@ function pageOf(s: CareerCardSection): number {
 
 function blockLabel(blockType: string): string {
   return getBlockDefinition(blockType)?.label ?? blockType
+}
+
+/** The application block's document has its own name once the driver has picked non-DOT. */
+function sectionLabel(section: CareerCardSection): string | undefined {
+  if (section.blockType !== 'driver-dot-application') return undefined
+  const type = (section.data as DotAppData | null)?.applicationType
+  return type === 'non_dot' ? applicationTypeLabel(type) : undefined
 }
 
 /** Reorder array by moving item at oldIndex to newIndex (inclusive bounds). */
@@ -250,6 +258,7 @@ export default function CareerCardDynamicSections({
               <ConstructSectionWrapper
                 blockType={section.blockType}
                 isDark={isDark}
+                label={sectionLabel(section)}
                 doc={pickHubDocForCareerBlock(hubDocuments.documents, section.blockType)}
                 hub={hubDocuments}
                 onNavigateToBlock={onNavigateToBlock}

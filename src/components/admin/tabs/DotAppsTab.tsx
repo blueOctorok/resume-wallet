@@ -4,6 +4,7 @@ import { isDarkTheme } from '@/lib/theme-storage'
 import React, { useState, useEffect, useCallback } from 'react'
 import { Trash2 } from 'lucide-react'
 import type { AdminTabProps, DotApp } from '@/components/admin/admin-types'
+import { applicationTypeOrUnset } from '@/lib/driver-application-type'
 import { getTableHeaderClass, getTableCellClass } from '@/components/admin/admin-styles'
 
 export default function DotAppsTab({
@@ -50,6 +51,7 @@ export default function DotAppsTab({
         >
           <tr>
             <th className={`${tableHeaderClass} px-4 py-3`}>Applicant</th>
+            <th className={`${tableHeaderClass} px-4 py-3`}>Type</th>
             <th className={`${tableHeaderClass} px-4 py-3`}>Status</th>
             <th className={`${tableHeaderClass} px-4 py-3`}>Verification</th>
             <th className={`${tableHeaderClass} px-4 py-3`}>Created</th>
@@ -74,6 +76,7 @@ export default function DotAppsTab({
                   )}
                 </div>
               </td>
+              <td className={tableCellClass}>{applicationTypeOrUnset(app.application_type)}</td>
               <td className={tableCellClass}>
                 <span
                   className={`px-2 py-1 rounded text-xs ${
@@ -116,7 +119,7 @@ export default function DotAppsTab({
       </table>
       {dotApps.length === 0 && (
         <div className='text-center py-12 text-gray-500'>
-          No DOT applications found
+          No applications found
         </div>
       )}
     </div>

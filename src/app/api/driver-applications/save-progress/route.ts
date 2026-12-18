@@ -7,6 +7,8 @@ import {
   type DotApplicationData,
 } from '@/lib/reproject-screening-onto-app'
 import { titleCaseForm1Names } from '@/lib/dot-application-format'
+import { parseApplicationType } from '@/lib/driver-application-type'
+import { driverHasOpenDotInvite } from '@/lib/complete-dot-outreach-invites'
 
 /**
  * GET — load saved application. Re-projects MVR + PSP locked Form 2 rows from live results.
@@ -22,7 +24,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('driver_applications')
-      .select('id, application_data, current_step, is_complete, updated_at')
+      .select('id, application_data, current_step, is_complete, application_type, updated_at')
       .eq('user_id', userId)
       .maybeSingle()
 
@@ -31,8 +33,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to load application' }, { status: 500 })
     }
 
+    const openDotInvite = await driverHasOpenDotInvite(supabase, userId)
+
     if (!data) {
-      return NextResponse.json({ application: null })
+      return NextResponse.json({ application: null, openDotInvite })
     }
 
     const next = await reprojectScreeningOntoApp(
@@ -46,6 +50,7 @@ export async function GET(request: NextRequest) {
         ...data,
         application_data: next,
       },
+      openDotInvite,
     })
   } catch (e) {
     console.error('[SAVE PROGRESS GET]', e)
@@ -64,7 +69,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
-    const { form1Data, form2Data, form3Data, currentStep } = await request.json()
+    const { form1Data, form2Data, form3Data, currentStep, applicationType } = await request.json()
 
     if (!currentStep || currentStep < 1 || currentStep > 3) {
       return NextResponse.json(
@@ -88,7 +93,13 @@ export async function POST(request: NextRequest) {
       hasForm3: !!projected.form3,
     })
 
-    const result = await saveDriverApplication(supabase, userId, projected, currentStep)
+    const result = await saveDriverApplication(
+      supabase,
+      userId,
+      projected,
+      currentStep,
+      parseApplicationType(applicationType),
+    )
 
     return NextResponse.json({
       success: true,
