@@ -4,6 +4,35 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **Database health scan** (2026-12-18)
+
+Read-only scan of the live Supabase database, followed by four approved fixes. **Migrations 135, 136, 137 and 138 were all applied to the live database on 2026-12-18.** The follow-up list is in `docs/PROJECT_ROADMAP.md` ("Database cleanup").
+
+**Urgent finding.** With only the public (anon) key and no sign-in, the API reports 1,950 readable rows in `user_profiles` (name, email, phone, city, state, zip, date of birth) and 1,935 in the `career_cards` view (the employer-facing driver pool, including parsed resumes). Counts only were requested. Cause: rules named "Service role ..." that were never limited to the service role, plus a view that skips row rules. The same mistake lets a signed-in driver edit their own `mvr_orders` / `mvr_results` rows, and lets signed-out visitors call `search_talent` and the Stormi credit functions.
+
+**Migration 135 (applied)** makes `career_cards` obey row rules and server-only, drops the eight open rules, and limits database functions to the server. The app reads and writes all of these with the service-role key, so nothing in the app changes. Checked afterwards: with the public key, `user_profiles`, `career_card_lenses` and `employer_access_requests` report 0 rows, `career_cards` returns an error instead of data, and `search_talent` returns 401. Acting as the server role, the view still returns 1,935 rows and the talent search still runs. Not checked: a click-through of the app in a browser.
+
+**Migration 137 (applied)** drops the `users` own-row update and open insert rules (a signed-in user could change their own `role`), the driver MVR-order insert rule, the open `driver_leads` insert rule, and four wallet-based rules on `notifications`, `ava_chat_usage` and `career_card_views`. All of those writes and reads already go through the server. Checked afterwards: the eight rules are gone, no wallet-based rule is left, the public key sees 0 rows in each table, and the server role still reads all of them.
+
+**Migration 136 (applied)** unschedules the nightly `expire-verification-tokens` job that had failed 91 times, and drops `increment_share_views` and `sync_profile_from_resume`, which referenced the dropped `driver_profiles`. Checked beforehand: the unschedule matched exactly one job, and neither function was used by a trigger or any other database object. Checked afterwards: 7 scheduled jobs remain, all active; 25 functions remain.
+
+**Migration 138 (applied)** adds four indexes on the Accio remote order numbers (`mvr_orders` and `psp_orders`) and drops 22 exact duplicate indexes. Checked beforehand: each dropped index had an identical twin that stays (21 of them the UNIQUE one), and none backed a constraint. Checked afterwards: all 22 twins are present, no index is invalid, the four webhook lookups now plan as index scans on the new indexes, and lookups that used a dropped index (`user_profiles` by user, `mvr_results` by order) plan on the kept twin. 279 indexes remain. Not checked: a real Accio webhook arriving.
+
+**Team invite fix.** `src/app/api/employer/team/accept-invite/route.ts` sent the invitee's name to a `name` column that `users` does not have, in the same update that sets `role = 'employer'`. The database rejected the whole update and the error was ignored. Sign-in sync set the role anyway, so the visible effect was the lost name: none of the 7 active team members has a display name on file. The role and the name are now two writes; the name goes to `user_profiles` (same shape as `/api/user/update-name`), and both errors are logged. Existing members' names are not backfilled.
+
+**Other findings, no action taken:**
+
+| Area | Finding |
+|---|---|
+| Size | 129 MB total, no bloat. 72 tables, 22 with zero rows, all still referenced by code. |
+| Broken | 170 `block_driver_license` rows have no photo paths and the `license-images` bucket is empty. 5 of 7 storage buckets are empty. |
+| Legacy | `users.wallet_address` is still required (1,822 placeholder values). `payments` is still shaped for USDC; all 3,336 rows are $0 waived and the Stripe columns are empty. 62 columns are never filled, mostly `ipfs_*`, `blockchain_*`, `*_tx_hash`, `driver_profile_id`. `users.email` duplicates `user_profiles.email` (19 disagree). |
+| Duplication | 1,638 of 1,672 PSP reports are stored twice (`psp_orders.result_xml` and `psp_results.raw_xml`), about 12 MB. |
+| Indexes | After 138: 279 indexes. Still there: 36 never used, 14 that another index already covers, 48 foreign keys with no index. |
+| Still open | Leaked-password protection is off; Postgres has security patches waiting (both dashboard settings). `company_members` rules recurse on themselves (fails closed). |
+
+---
+
 ## **Non-DOT application** (2026-12-18)
 
 Migration 134 was applied to the live database on 2026-12-18 (850 existing applications marked DOT, `updated_at` untouched). The code is not committed or deployed yet. An application started on the old code between now and the deploy has no type, so that driver sees the chooser once.

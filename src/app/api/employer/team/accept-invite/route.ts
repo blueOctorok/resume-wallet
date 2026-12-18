@@ -211,17 +211,40 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Role flip + optional display name. Safe to run on an already-employer row. */
+/**
+ * Role flip + optional display name. Safe to run on an already-employer row.
+ *
+ * Two separate writes on purpose: the name is identity data and lives in
+ * user_profiles. `users` has no name column, so sending both in one update
+ * made the database reject the whole thing, role included.
+ */
 async function finalizeUser(
   supabase: Awaited<ReturnType<typeof getAdminSupabaseClient>>,
   userId: string,
   displayName: unknown
 ) {
-  const userUpdate: Record<string, unknown> = { role: 'employer' }
-  if (typeof displayName === 'string' && displayName.trim()) {
-    userUpdate.name = displayName.trim()
-  }
-  await supabase.from('users').update(userUpdate).eq('id', userId)
+  const { error: roleError } = await supabase
+    .from('users')
+    .update({ role: 'employer' })
+    .eq('id', userId)
+  if (roleError) console.error('[TEAM] Error setting employer role:', roleError)
+
+  if (typeof displayName !== 'string' || !displayName.trim()) return
+
+  const name = displayName.trim()
+  const [firstName, ...otherNames] = name.split(/\s+/)
+  const { error: nameError } = await supabase
+    .from('user_profiles')
+    .upsert(
+      {
+        user_id: userId,
+        first_name: firstName,
+        last_name: otherNames.join(' ') || null,
+        display_name: name,
+      },
+      { onConflict: 'user_id' }
+    )
+  if (nameError) console.error('[TEAM] Error saving display name:', nameError)
 }
 
 /**

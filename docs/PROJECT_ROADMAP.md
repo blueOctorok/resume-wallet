@@ -238,6 +238,23 @@ Current state: `career-card-pdf.ts` generates a 2-page PDF (visual page + ATS te
 
 ---
 
+## 🧹 Database cleanup (from the 2026-12-18 scan)
+
+Findings and what was applied are in `docs/CHANGES.md` ("Database health scan"). Still to do, in order:
+
+| Item | Status | Notes |
+|---|---|---|
+| Migrations 135–138 | ✅ Applied 2026-12-18 | Public access closed; remaining risky rules dropped; failing nightly job and two dead functions removed; Accio lookup indexes added and 22 duplicate indexes dropped. |
+| Dashboard settings | 🔲 Owner action | Turn on leaked-password protection (Auth settings) and run the pending Postgres upgrade. Check the API logs for signed-out reads of `user_profiles` / `career_cards` before 2026-12-18. |
+| `company_members` rules recurse | 🔲 Open | Its rules query `company_members` itself, so any non-server query that touches it errors ("infinite recursion"). It fails closed, and the app only uses the server key, so nothing is broken today. Fix with a helper function before any browser-side reads are added. |
+| Team invite sets `users.name` | ✅ Fixed 2026-12-18 | Name now saves to `user_profiles`. The 7 existing team members still have no display name; they can set one, or backfill by hand. |
+| PSP report stored twice | 🔲 Open | `psp_orders.result_xml` and `psp_results.raw_xml` hold the same text for 1,638 of 1,672 orders (about 12 MB). Pick one, change the readers, then drop the other. |
+| Wallet-era columns | 🔲 Plan | Code first, then columns. Order: (1) stop requiring `users.wallet_address` (drop NOT NULL, stop writing `auth:` placeholders); (2) rename `payments.amount_usdc` / `tx_hash` or move to the Stripe columns; (3) remove `ipfs_*`, `blockchain_*`, `*_tx_hash`, `driver_profile_id` reads from code and from the `career_cards` view; (4) drop the columns; (5) decide whether `users.email` or `user_profiles.email` is the one copy. |
+| Proof worker polling | 🔲 Watch | Re-reads every completed MVR each sweep; cost grows with the square of the driver count. Needs a "needs proof" marker or an index on `completed_at` before the pool grows much. |
+| Empty feature tables | 🔲 Product decision | 11 tables for older features hold zero rows (jobs, applications, messages, developer blocks, `storm_distributions`). Retire the features in code first if they are not coming back. |
+
+---
+
 ## 🚪 Interested-Party Funnel — third audience, not a third portal (Sep 2026 — Shipped in code)
 
 Apply `111_self_serve_employer_funnel.sql` before deploy. Formal 391.23(i)/(j) dispute/rebuttal workflow is still deferred — needs counsel before building.
