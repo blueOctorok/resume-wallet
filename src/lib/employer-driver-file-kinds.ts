@@ -6,6 +6,10 @@ export const EMPLOYER_DRIVER_FILE_KINDS = [
   { id: 'mvr', label: 'MVR' },
   { id: 'psp', label: 'PSP' },
   { id: 'employment_verification', label: 'Employment Verification' },
+  { id: 'clearinghouse_report', label: 'Clearinghouse Report' },
+  { id: 'dot_application', label: 'DOT Application' },
+  { id: 'national_registry_verification', label: 'National Registry Verification' },
+  { id: 'other', label: 'Other' },
 ] as const
 
 export type EmployerDriverFileKind = (typeof EMPLOYER_DRIVER_FILE_KINDS)[number]['id']

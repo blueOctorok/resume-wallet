@@ -4,6 +4,17 @@ This file tracks major modifications made to the ResumeWallet codebase.
 
 ---
 
+## **More labels on employer papers** (2026-12-22)
+
+The type menu on a driver's papers now also has Clearinghouse Report, DOT Application, National Registry Verification, and Other. The earlier five stay. The label is still the employer's choice. The file is not read.
+
+| File | Change |
+|---|---|
+| `src/lib/employer-driver-file-kinds.ts` | Adds the four labels. |
+| `supabase/migrations/139_employer_driver_file_kinds_more.sql` | Widens the check on `employer_driver_files.kind`. |
+
+---
+
 ## **Team invite link after sign-in** (2026-12-18)
 
 A coworker opening an invite she had already accepted saw a 410 in the console (`/api/employer/team/accept-invite?token=…`) and an "Invalid Invitation" page, then found herself signed in when she opened the app in a new tab.
